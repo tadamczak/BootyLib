@@ -89,8 +89,7 @@ UI.AnchorTooltipRightOfCursor = UI.AnchorTooltip
 function UI.ShowItemTooltip(owner)
     if not owner or not owner.itemId then return end
     UI.AnchorTooltipRightOfCursor(owner); GameTooltip:SetHyperlink("item:" .. owner.itemId .. ":0:0:0"); GameTooltip:Show()
-    local texture = type(GetItemIcon) == "function" and GetItemIcon(owner.itemId) or nil
-    if not texture then local _, _, _, _, _, _, _, _, _, cachedTexture = GetItemInfo(owner.itemId); texture = cachedTexture end
+    local texture = BootyLib.Core.Compatibility.ItemIcon(owner.itemId)
     if owner.iconRegion and texture then owner.iconRegion:SetTexture(texture) end
     if owner.label then owner.label:SetText((owner.labelPrefix or "") .. UI.GetItemLabel(owner.itemId) .. (owner.labelSuffix or "")) end
 end
@@ -561,7 +560,7 @@ function UI.CreateItemListDialog(name,options)
                     row.itemId = nil; row.iconRegion:Hide(); row.label:SetText(not item.missing and item.name and (item.name..row.labelSuffix) or "-")
                 else
                     row.iconRegion:Show(); row.label:SetText(UI.GetItemLabel(item.itemId) .. row.labelSuffix)
-                    local texture = type(GetItemIcon) == "function" and GetItemIcon(item.itemId) or nil
+                    local texture = BootyLib.Core.Compatibility.ItemIcon(item.itemId)
                     if texture then row.iconRegion:SetTexture(texture) else row.iconRegion:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark") end
                 end
                 row:Show()

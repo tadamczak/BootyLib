@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1-dev.3 — 2026-11-11
+
+- Resolve cached item icons on stock and extended clients without requiring GetItemIcon.
+
+
 ## 0.1.1-dev.2 — 2026-11-11
 
 - Grey out unavailable settings sections and disable their accordions and controls, including BootyGuild Integrated Layout.
