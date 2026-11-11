@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1-dev.2 — 2026-11-11
+
+- Grey out unavailable settings sections and disable their accordions and controls, including BootyGuild Integrated Layout.
+- Preserve pending text edits when a dependency disables their section.
+
 ## 0.1.1-dev.1 — 2026-10-31
 
 - Shorten README to essential features, installation and basic usage.
