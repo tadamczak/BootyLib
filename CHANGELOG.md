@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1-dev.4 — 2026-11-26
+
+- Keep cached item icons in tooltips and tables available through shared UI controls.
+
 ## 0.1.1-dev.3 — 2026-11-11
 
 - Resolve cached item icons on stock and extended clients without requiring GetItemIcon.
