@@ -6,6 +6,7 @@ Shared library for **Booty addons** on **WoW 1.12**.
 
 - Provides shared windows, controls, artwork, settings and profiles.
 - Required by BootyRaider and other Booty addons; one copy serves them all.
+- ClassicAPI and SuperWoW are optional.
 - Runs in the background, with no separate window or minimap button.
 
 ## Installation
@@ -15,3 +16,5 @@ Shared library for **Booty addons** on **WoW 1.12**.
 - Keep their versions compatible and restart WoW after updating.
 
 Configure each addon through its **Settings** gear.
+
+Settings that require an unavailable client feature are greyed out.

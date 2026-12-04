@@ -8,12 +8,27 @@ local icons = { ["Addon UI"] = "list", ["Game UI"] = "monitor", ["Addon Messages
 local function AddPath(roots, path)
     local children, current = roots, nil
     for _, caption in ipairs(path or {}) do
+        local parent=current
         current = nil
         for _, node in ipairs(children) do if node.text == caption and not node.field then current = node; break end end
-        if not current then current = {text = caption, key = caption, children = {}, expanded = false}; table.insert(children, current) end
+        if not current then current = {text = caption, key = caption, children = {}, expanded = false, parent=parent}; table.insert(children, current) end
         children = current.children
     end
-    return children
+    return children,current
+end
+function SettingsHost.IsNodeEnabled(node)
+    while node do
+        local enabled=node.enabled
+        if node.field then enabled=node.field.enabled end
+        if type(enabled)=="function" then
+            enabled=enabled(node.db)
+            -- A native capability predicate can return nil for unavailable.
+            if enabled==nil then return false end
+        end
+        if enabled==false or enabled==0 then return false end
+        node=node.parent
+    end
+    return true
 end
 function SettingsHost.BuildTree(providers, integrated, product, includeViewSettings)
     local roots={}
@@ -27,9 +42,15 @@ function SettingsHost.BuildTree(providers, integrated, product, includeViewSetti
                     local path,source={caption},field.path or {}
                     local skip=source[1]==caption or source[1]==provider.settingsLabel or first and source[1]==first.label
                     for index=skip and 2 or 1,table.getn(source) do table.insert(path,source[index]) end
-                    local children=AddPath(roots,path)
-                    table.insert(children,{text=field.label or field.key,key=field.key,field=field,db=schema.db,provider=provider})
+                    local children,parent=AddPath(roots,path)
+                    table.insert(children,{text=field.label or field.key,key=field.key,field=field,db=schema.db,provider=provider,parent=parent})
                 end
+            end
+            for _,group in ipairs(schema.groups or {}) do
+                local path={caption}
+                for _,part in ipairs(group.path) do table.insert(path,part) end
+                local _,node=AddPath(roots,path)
+                node.enabled,node.db=group.enabled,schema.db
             end
             for _,root in ipairs(roots) do
                 if root.key==caption then root.productId=provider.id;root.icon=UI.GetProductIcon and UI.GetProductIcon(provider) or first and first.icon or "settings" end
@@ -61,6 +82,9 @@ local function RefreshDependents(nodes, owner)
     end
 end
 local function SetValue(node, value, state)
+    -- Finish an edit begun while enabled when dependency refresh releases focus.
+    local pendingText=node.control and node.control.bootyEditing and node.control.bootyCommitting
+    if not pendingText and not SettingsHost.IsNodeEnabled(node) then return end
     local field = node.field
     if field.displayScale then
         value=tonumber(value)
@@ -525,6 +549,7 @@ local function ToggleAccordion()
     -- Lua 5.0 clears a generic-for variable after traversal.
     -- Resolve the clicked node from its pooled control instead.
     local selected = this.bootySettingsNode
+    if not SettingsHost.IsNodeEnabled(selected) then return end
     selected.expanded = not selected.expanded; this.bootySettingsState.Reflow()
 end
 local function LayoutNodes(nodes, page, state, depth, y)
@@ -620,10 +645,7 @@ end
 local function RefreshNodes(nodes)
     for _, node in ipairs(nodes) do
         if node.field and node.control then
-            local enabled = node.field.enabled
-            if type(enabled) == "function" then enabled = enabled(node.db)
-            elseif enabled == nil then enabled = true end
-            enabled = enabled and enabled ~= 0
+            local enabled = SettingsHost.IsNodeEnabled(node)
             if node.field.type == "heading" or node.field.type == "status" then
                 -- Informational rows are labels, never editable or disabled inputs.
             elseif node.field.type == "checkbox" then UI.Settings.SetCheckboxEnabled(node.control, enabled)
@@ -638,7 +660,19 @@ local function RefreshNodes(nodes)
                 local label = node.label or node.control.label
                 if label then label:SetTextColor(unpack(enabled and UI.TextColors.white or UI.TextColors.gray)) end
             end
-        elseif node.children then RefreshNodes(node.children) end
+        elseif node.children then
+            if node.control then
+                local enabled=SettingsHost.IsNodeEnabled(node)
+                if enabled then node.control:Enable() else node.control:Disable() end
+                node.control:SetAlpha(enabled and 1 or 0.42)
+                local label=node.control.label
+                if label then
+                    if not node.enabledColor then node.enabledColor={label:GetTextColor()} end
+                    label:SetTextColor(unpack(enabled and node.enabledColor or UI.TextColors.gray))
+                end
+            end
+            RefreshNodes(node.children)
+        end
     end
 end
 local function ApplyFieldMinimum(state)

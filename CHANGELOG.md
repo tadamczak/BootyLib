@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.1.1 — 2026-12-04
+
+- Keep unavailable settings groups and their controls disabled while preserving pending edits.
+- Resolve cached item icons in tooltips and tables on stock and extended WoW 1.12 clients.
+
+## 0.1.1-dev.5 — 2026-12-04
+
+- Keep settings disabled when a required client feature is unavailable.
+
+## 0.1.1-dev.4 — 2026-11-26
+
+- Keep cached item icons in tooltips and tables available through shared UI controls.
+
+## 0.1.1-dev.3 — 2026-11-11
+
+- Resolve cached item icons on stock and extended clients without requiring GetItemIcon.
+
+
+## 0.1.1-dev.2 — 2026-11-11
+
+- Grey out unavailable settings sections and disable their accordions and controls, including BootyGuild Integrated Layout.
+- Preserve pending text edits when a dependency disables their section.
+
+## 0.1.1-dev.1 — 2026-10-31
+
+- Shorten README to essential features, installation and basic usage.
+
 ## 0.1.0 — 2026-10-31
 
 - First production release of shared Booty windows, controls, product hosting, settings, profiles and guild-directory services.

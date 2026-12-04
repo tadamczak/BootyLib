@@ -4,6 +4,34 @@ Booty.Core = Booty.Core or {}
 Booty.Core.Compatibility = Booty.Core.Compatibility or {}
 local Compatibility = Booty.Core.Compatibility
 
+-- Stock 1.12 returns texture at 9; extended clients may insert a field before it.
+function Compatibility.ItemTexture(ninth, tenth)
+    if tenth then return tenth end
+    if type(ninth) == "string" and string.sub(ninth, 1, 8) ~= "INVTYPE_" then return ninth end
+end
+
+function Compatibility.ItemIcon(item)
+    if item == nil then return nil end
+    local id = tonumber(item)
+    if not id and type(item) == "string" then
+        local _, _, value = string.find(item, "item:(%d+)")
+        id = tonumber(value)
+    end
+    if id and type(GetItemIcon) == "function" then
+        local icon = GetItemIcon(id)
+        if icon then return icon end
+    end
+    if type(GetItemInfo) == "function" then
+        local _, _, _, _, _, _, _, _, ninth, tenth = GetItemInfo(item)
+        return Compatibility.ItemTexture(ninth, tenth)
+    end
+end
+
+-- Supply the generic visual factory dependency without UI reaching into Core.
+Booty.UI = Booty.UI or {}
+Booty.UI.Components = Booty.UI.Components or {}
+Booty.UI.Components.ItemIcon = Compatibility.ItemIcon
+
 -- Keep the client implementation when an extension provides it. Never install a
 -- global shim: other addons retain their own standard-library contract.
 if type(string.match) == "function" then
