@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1-dev.5 — 2026-12-04
+
+- Keep settings disabled when a required client feature is unavailable.
+
 ## 0.1.1-dev.4 — 2026-11-26
 
 - Keep cached item icons in tooltips and tables available through shared UI controls.

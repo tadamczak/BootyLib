@@ -17,4 +17,4 @@ Shared library for **Booty addons** on **WoW 1.12**.
 
 Configure each addon through its **Settings** gear.
 
-Unavailable settings sections are greyed out until their related feature is enabled.
+Settings that require an unavailable client feature are greyed out.

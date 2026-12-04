@@ -20,7 +20,11 @@ function SettingsHost.IsNodeEnabled(node)
     while node do
         local enabled=node.enabled
         if node.field then enabled=node.field.enabled end
-        if type(enabled)=="function" then enabled=enabled(node.db) end
+        if type(enabled)=="function" then
+            enabled=enabled(node.db)
+            -- A native capability predicate can return nil for unavailable.
+            if enabled==nil then return false end
+        end
         if enabled==false or enabled==0 then return false end
         node=node.parent
     end
