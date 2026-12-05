@@ -1007,6 +1007,53 @@ function UI.RegisterDialogSurface(frame, kind, background)
     UI.RegisterSkinnedSurface(frame, kind or "panel", backdrop, currentBackground or { 0.025, 0.025, 0.022, 1 }, currentBorder)
 end
 
+local transparent = {0, 0, 0, 0}
+local insetBorder = {0.42, 0.42, 0.42, 1}
+local insetAccent = {0.70, 0.55, 0.15, 0.9}
+local flatBackdrop = {bgFile = "Interface\\Buttons\\WHITE8X8"}
+local compactBackdrop = {
+    bgFile = flatBackdrop.bgFile, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    tile = true, tileSize = 8, edgeSize = 8, insets = {left = 2, right = 2, top = 2, bottom = 2},
+}
+local dialogBackdrop = {
+    bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+    edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+    tile = true, tileSize = 16, edgeSize = 16, insets = {left = 6, right = 6, top = 6, bottom = 6},
+}
+local insetSurfaces = {
+    toolbar = {compactBackdrop, transparent, transparent, "title"},
+    row = {flatBackdrop, transparent, transparent, "row"},
+    borderedRow = {compactBackdrop, transparent, transparent, "row"},
+    slot = {compactBackdrop, {0.025, 0.025, 0.025, 0.98}, insetBorder, "row"},
+    dragPreview = {compactBackdrop, {0.025, 0.025, 0.025, 0.98}, insetBorder},
+    dropTarget = {compactBackdrop, {0.12, 0.09, 0.03, 0.98}, insetAccent},
+    filter = {compactBackdrop, {0.035, 0.03, 0.02, 0.94}, {0.42, 0.34, 0.18, 1}, "content"},
+    ruleRow = {flatBackdrop, {0.085, 0.085, 0.085, 1}, transparent},
+    dialog = {dialogBackdrop, {0.03, 0.025, 0.02, 1}, {1, 1, 1, 1}},
+    inset = {compactBackdrop, {0.035, 0.035, 0.03, 1}, {0.38, 0.34, 0.24, 1}},
+}
+
+function UI.ApplyInsetSurface(frame, role)
+    local style = insetSurfaces[role]
+    if style[4] then
+        UI.RegisterSkinnedSurface(frame, style[4], style[1], style[2], style[3])
+    else
+        frame:SetBackdrop(style[1])
+        frame:SetBackdropColor(unpack(style[2]))
+        frame:SetBackdropBorderColor(unpack(style[3]))
+    end
+end
+
+function UI.SetInsetBorder(frame, visible, accented)
+    frame:SetBackdropBorderColor(unpack(not visible and transparent or accented and insetAccent or insetBorder))
+end
+
+function UI.MoveEditorSurface(scroll, target)
+    target:SetBackdrop(scroll:GetBackdrop())
+    target:SetBackdropColor(0.02, 0.02, 0.02, 0.96)
+    scroll:SetBackdrop(nil)
+end
+
 function UI.RegisterSkinnedNavigation(frame, key, defaultIcon)
     local iconColor = nil
     if frame.icon and frame.icon.GetVertexColor then

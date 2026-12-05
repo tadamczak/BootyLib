@@ -2,7 +2,7 @@
 ## Title: BootyLib
 ## Notes: Shared UI and integration library for Booty addons.
 ## Author: Mukla
-## Version: 0.1.1-dev.5
+## Version: 0.2.0-dev.1
 ## SavedVariables: BootyLibDB
 
 Core\Bootstrap.lua
@@ -19,6 +19,7 @@ UI\Components\Skins.lua
 UI\Components\Theme.lua
 UI\Components\WindowStack.lua
 UI\Components\Common.lua
+UI\Components\ActionButton.lua
 UI\Components\ExtractedTextures.lua
 UI\Components\ExtractedSurface.lua
 UI\Components\ChoiceField.lua

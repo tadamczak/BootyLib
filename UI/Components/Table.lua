@@ -175,3 +175,66 @@ function Table.FitHeaders(headers, baseSize)
         Table.Cell(header.label,header,0,header:GetWidth(),header:GetHeight())
     end
 end
+local flatListBackdrop = { bgFile = "Interface\\Buttons\\WHITE8X8" }
+local insetListBackdrop = {
+    bgFile = flatListBackdrop.bgFile, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    edgeSize = 8, insets = { left = 1, right = 1, top = 1, bottom = 1 },
+}
+local tiledListBackdrop = {
+    bgFile = flatListBackdrop.bgFile, edgeFile = insetListBackdrop.edgeFile, tile = true, tileSize = 8,
+    edgeSize = insetListBackdrop.edgeSize, insets = { left = 2, right = 2, top = 2, bottom = 2 },
+}
+local listBackground = { 0.08, 0.08, 0.08, 0.8 }
+local listHover = { 0.16, 0.14, 0.08, 0.95 }
+local listAccent = { 1, 0.78, 0.2, 1 }
+local listSurfaceStyles = {
+    group = { backdrop = tiledListBackdrop, background = { 0.07, 0.07, 0.07, 0.92 }, border = { 0.30, 0.30, 0.30, 0.85 } },
+    details = { backdrop = tiledListBackdrop, background = { 0, 0, 0, 0 }, border = { 0.30, 0.34, 0.30, 1 } },
+    menu = { backdrop = flatListBackdrop, background = { 0.08, 0.08, 0.08, 0.6 }, hovered = { 0.25, 0.20, 0.09, 0.9 }, wash = { 1, 0.78, 0.28, 0.16 } },
+    outlined = { backdrop = insetListBackdrop, background = listBackground, border = listAccent },
+    interactive = { backdrop = tiledListBackdrop, background = { 0.08, 0.08, 0.08, 0.85 },
+        hovered = { 0.1, 0.1, 0.1, 0.9 }, border = { 0.28, 0.28, 0.28, 0.8 } },
+    flat = { backdrop = flatListBackdrop, background = listBackground, hovered = listHover },
+    selectable = { backdrop = insetListBackdrop, background = listBackground, hovered = listHover, border = { 0, 0, 0, 0 } },
+}
+
+function UI.SetListSurfaceHovered(frame, hovered)
+    local style = frame.bootyListSurface
+    frame:SetBackdropColor(unpack(hovered and style.hovered or style.background))
+end
+
+function Table.CreatePageSwitchButton(parent)
+    local button = UI.CreateControl(nil, parent)
+    button:SetWidth(22); button:SetHeight(22)
+    button:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up")
+    button:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Down")
+    button:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight")
+    return button
+end
+
+function Table.ResetRowBackdrop(row)
+    row:SetBackdropColor(0, 0, 0, 0)
+    row:SetBackdropBorderColor(0, 0, 0, 0)
+end
+
+function UI.SetListSurfaceAccent(frame, active)
+    local style = frame.bootyListSurface
+    frame:SetBackdropBorderColor(unpack(active and listAccent or style.border))
+end
+
+function UI.ApplyListSurface(frame, name)
+    local style = listSurfaceStyles[name]
+    frame.bootyListSurface = style
+    frame:SetBackdrop(style.backdrop)
+    UI.SetListSurfaceHovered(frame, false)
+    if style.border then UI.SetListSurfaceAccent(frame, false) end
+    if style.wash then
+        local wash = frame.bootyListWash
+        if not wash then
+            wash = UI.CreateTexture(frame, nil, "HIGHLIGHT")
+            wash:SetAllPoints(frame)
+            frame.bootyListWash = wash
+        end
+        wash:SetTexture(unpack(style.wash)); wash:Show()
+    elseif frame.bootyListWash then frame.bootyListWash:Hide() end
+end

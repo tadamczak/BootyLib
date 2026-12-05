@@ -2,11 +2,14 @@ local Booty = BootyLib
 local UI = Booty.UI.Components
 UI.MinimizedWindowHeight = 30
 
-function UI.CreateResizeGrip(parent)
+function UI.CreateResizeGrip(parent, size, inset, classicSize, levelOffset)
+    size = size or 18
+    inset = inset or 7
+    classicSize = classicSize or 13
     local grip = UI.CreateControl(nil, parent)
-    grip:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -7, 7)
-    grip:SetWidth(18); grip:SetHeight(18)
-    grip:SetFrameLevel(parent:GetFrameLevel() + 1)
+    grip:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -inset, inset)
+    grip:SetWidth(size); grip:SetHeight(size)
+    if levelOffset ~= false then grip:SetFrameLevel(parent:GetFrameLevel() + (levelOffset or 1)) end
     grip.texture = grip:CreateTexture(nil, "OVERLAY")
     local function ApplySkin(skin)
         grip.texture:ClearAllPoints()
@@ -14,7 +17,7 @@ function UI.CreateResizeGrip(parent)
             grip.texture:SetTexture(UI.ClassicAsset("Icons\\resize.tga"))
             grip.texture:SetVertexColor(1, 0.78, 0.24)
             grip.texture:SetPoint("CENTER", grip, "CENTER", 0, 0)
-            grip.texture:SetWidth(13); grip.texture:SetHeight(13)
+            grip.texture:SetWidth(classicSize); grip.texture:SetHeight(classicSize)
         else
             grip.texture:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
             grip.texture:SetVertexColor(1, 1, 1); grip.texture:SetAllPoints(grip)
@@ -813,16 +816,33 @@ function UI.CreateContextMenu(parent, specs, onAction)
     return menu
 end
 
-function UI.CreateMenuItem(parent, text, width, height)
+function UI.CreateMenuItem(parent, text, width, height, centered)
     local button = UI.CreateControl(nil, parent)
     button:SetWidth(width); button:SetHeight(height)
-    button.label = UI.CreateColumnLabel(button, text, "white")
-    button.label:SetPoint("LEFT", button, "LEFT", 6, 0)
-    button.label:SetPoint("RIGHT", button, "RIGHT", -6, 0)
-    button.label:SetJustifyH("LEFT")
+    if centered then
+        button.label = UI.CreateLabel(button, nil, "OVERLAY", "GameFontNormalSmall")
+        button.label:SetAllPoints(button)
+        button.label:SetJustifyH("CENTER"); button.label:SetJustifyV("MIDDLE")
+        button.label:SetText(text)
+    else
+        button.label = UI.CreateColumnLabel(button, text, "white")
+        button.label:SetPoint("LEFT", button, "LEFT", 6, 0)
+        button.label:SetPoint("RIGHT", button, "RIGHT", -6, 0)
+        button.label:SetJustifyH("LEFT")
+    end
     local hover = UI.CreateTexture(button, nil, "HIGHLIGHT")
     hover:SetAllPoints(button); hover:SetTexture(1, 0.82, 0.28, 0.12)
     return button
+end
+
+function UI.SetTextureSource(texture, source, left, right, top, bottom)
+    texture:SetTexture(source)
+    if left ~= nil then texture:SetTexCoord(left, right, top, bottom) end
+end
+
+function UI.SetItemArtwork(texture, source)
+    texture:SetVertexColor(1, 1, 1, 1)
+    UI.SetTextureSource(texture, source or "Interface\\Icons\\INV_Misc_QuestionMark")
 end
 
 function UI.CreateNoteDisplay(parent, height)
@@ -1107,6 +1127,18 @@ end
 
 function UI.CreateClassIcon(parent, size)
     local icon=UI.CreateTexture(parent,nil,"ARTWORK");icon:SetWidth(size or 16);icon:SetHeight(size or 16);icon:Hide();return icon
+end
+
+function UI.SetClassIcon(icon, class)
+    local coordinates = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[string.upper(tostring(class or ""))]
+    if not coordinates then
+        icon:Hide()
+        return false
+    end
+    icon:SetTexture("Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes")
+    icon:SetTexCoord(unpack(coordinates))
+    icon:Show()
+    return true
 end
 
 function UI.SetChevronButtonIcon(button,direction,size)

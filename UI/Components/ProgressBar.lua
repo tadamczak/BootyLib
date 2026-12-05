@@ -3,6 +3,13 @@ local UI = Booty.UI.Components
 
 local ProgressBar = {}
 UI.ProgressBar = ProgressBar
+ProgressBar.nativeArtwork = "Interface\\TargetingFrame\\UI-StatusBar"
+
+-- Custom contour fills use the bar for values and replace its built-in artwork.
+function ProgressBar.SetArtwork(bar, artwork)
+    if artwork == false then return bar:SetStatusBarTexture(nil) end
+    return bar:SetStatusBarTexture(artwork or ProgressBar.nativeArtwork)
+end
 
 local function OnProgressUpdate()
     if not this.active or not this.startedAt then this:SetScript("OnUpdate", nil); return end
@@ -35,7 +42,7 @@ function ProgressBar.Create(parent, width, height)
     local bar = CreateFrame("StatusBar", nil, parent)
     bar:SetWidth(width or 280)
     bar:SetHeight(height or 16)
-    bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    ProgressBar.SetArtwork(bar)
     bar:SetStatusBarColor(0.72, 0.48, 0.08, 1)
     bar:SetMinMaxValues(0, 100)
     bar:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 8, edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 } })

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0-dev.1 — 2026-12-05
+
+- Share panel, list, menu, icon and resize control styling through BootyLib.
+
 ## 0.1.1-dev.5 — 2026-12-04
 
 - Keep settings disabled when a required client feature is unavailable.

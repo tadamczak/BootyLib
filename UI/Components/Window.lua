@@ -1,10 +1,37 @@
 local Booty = BootyLib
 local Window = {}
 local projectBackdrop = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 12, insets = { left = 4, right = 4, top = 4, bottom = 4 } }
+local projectBorder = { edgeFile = projectBackdrop.edgeFile, edgeSize = projectBackdrop.edgeSize, insets = projectBackdrop.insets }
+local projectBorderColor = { 0.68, 0.54, 0.27, 1 }
 Booty.UI.Components.Window = Window
 Window.MinimizedHeight = Booty.UI.Components.MinimizedWindowHeight or 30
 
-function Window.ApplyProjectSurface(frame, scale, centeredOwner)
+function Window.ApplyPanelSurface(frame, opacity, skinned)
+    opacity = opacity or 1
+    frame:SetBackdrop(projectBackdrop)
+    frame:SetBackdropColor(0.02, 0.02, 0.02, opacity)
+    frame:SetBackdropBorderColor(unpack(projectBorderColor))
+    if skinned then
+        Booty.UI.Components.RegisterSkinnedSurface(frame, "panel", projectBackdrop, { 0.02, 0.02, 0.02, opacity }, projectBorderColor)
+    end
+end
+
+function Window.ApplyProjectBorder(frame)
+    frame:SetBackdrop(projectBorder)
+    frame:SetBackdropBorderColor(unpack(projectBorderColor))
+end
+
+local function ApplyProjectSurfaceOpacity(frame)
+    frame:SetBackdropColor(0.015, 0.015, 0.015, frame.bootyProjectBackgroundOpacity or 1)
+    frame:SetBackdropBorderColor(projectBorderColor[1], projectBorderColor[2], projectBorderColor[3], frame.bootyProjectBorderOpacity or projectBorderColor[4])
+end
+
+function Window.SetProjectSurfaceOpacity(frame, backgroundOpacity, borderOpacity)
+    frame.bootyProjectBackgroundOpacity, frame.bootyProjectBorderOpacity = backgroundOpacity, borderOpacity
+    ApplyProjectSurfaceOpacity(frame)
+end
+
+function Window.ApplyProjectSurface(frame, scale, centeredOwner, backgroundOpacity, borderOpacity)
     -- Registered dropdowns may already own a skinned nine-slice. Hide it before
     -- applying the native project border, including after a skin change.
     frame.bootyUseNativeSurface = true
@@ -24,8 +51,46 @@ function Window.ApplyProjectSurface(frame, scale, centeredOwner)
         frame:SetPoint("TOPLEFT",centeredOwner,"TOPLEFT",-offset,offset)
         frame:SetPoint("BOTTOMRIGHT",centeredOwner,"BOTTOMRIGHT",offset,-offset)
     end
+    if backgroundOpacity ~= nil or borderOpacity ~= nil then
+        Window.SetProjectSurfaceOpacity(frame, backgroundOpacity, borderOpacity)
+    else
+        ApplyProjectSurfaceOpacity(frame)
+    end
+end
+
+local contentBackdrop = {
+    bgFile = projectBackdrop.bgFile, edgeFile = projectBackdrop.edgeFile,
+    tile = true, tileSize = 8, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 },
+}
+local footerBackdrop = { bgFile = projectBackdrop.bgFile, edgeFile = projectBackdrop.edgeFile, edgeSize = 12 }
+local contentColor = { 0.025, 0.022, 0.018, 0.99 }
+local contentBorderColor = { 0.36, 0.36, 0.34, 1 }
+
+function Window.ApplyContentSurface(frame, footer)
+    local backdrop = footer and footerBackdrop or contentBackdrop
+    Booty.UI.Components.RegisterSkinnedSurface(frame, "content", backdrop, contentColor, contentBorderColor)
+end
+
+function Window.ApplyFittedContentSurface(frame, owner)
+    -- Blank host pages can return zero values. Pass explicit nil in that case.
+    local backdrop = owner:GetBackdrop()
+    frame:SetBackdrop(backdrop)
+    frame:SetBackdropColor(unpack(contentColor))
+    frame:SetBackdropBorderColor(unpack(contentBorderColor))
+end
+
+function Window.ApplyResizableProjectSurface(frame, edgeSize, artworkSuppliesBorder, color)
+    local backdrop = frame.bootyResizableProjectBackdrop
+    if not backdrop then
+        backdrop = { tile = projectBackdrop.tile, tileSize = projectBackdrop.tileSize, insets = projectBackdrop.insets }
+        frame.bootyResizableProjectBackdrop = backdrop
+    end
+    backdrop.edgeSize = edgeSize
+    backdrop.edgeFile = not artworkSuppliesBorder and edgeSize ~= 0 and projectBackdrop.edgeFile or nil
+    backdrop.bgFile = not artworkSuppliesBorder and projectBackdrop.bgFile or nil
+    frame:SetBackdrop(backdrop)
     frame:SetBackdropColor(0.015, 0.015, 0.015, 1)
-    frame:SetBackdropBorderColor(0.68, 0.54, 0.27, 1)
+    frame:SetBackdropBorderColor(unpack(color or projectBorderColor))
 end
 
 function Window.Create(options)
