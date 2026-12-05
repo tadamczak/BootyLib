@@ -2,6 +2,11 @@ local Lib = BootyLib
 local Commands = {}
 Lib.Core.ProductCommands = Commands
 
+local function RegisteredSuite()
+    local runtime = Lib.Core.Runtime
+    return runtime and (runtime.suite or runtime.pendingSuite)
+end
+
 function Commands.Inventory()
     local result = {}
     if type(GetNumAddOns) ~= "function" or type(GetAddOnInfo) ~= "function" then return result, false end
@@ -20,7 +25,8 @@ end
 
 function Commands.Version(name)
     if name == "BootyLib" then return Lib.version or "Unknown" end
-    if name == "BootySuite" and BootySuite then return BootySuite.version end
+    local suite = name == "BootySuite" and RegisteredSuite()
+    if suite and type(suite.version) == "string" and suite.version ~= "" then return suite.version end
     for _, id in ipairs(Lib.GetProducts()) do
         local product = Lib.GetProduct(id)
         if (product.addonName or product.name) == name and product.initialized then return product.version or "Unknown" end
@@ -48,7 +54,7 @@ function Commands.PrintVersions(name)
         if not seen[value] then seen[value]=true; table.insert(names,value) end
     end
     Add("BootyLib")
-    if BootySuite then Add("BootySuite") end
+    if RegisteredSuite() then Add("BootySuite") end
     for _, id in ipairs(Lib.GetProducts()) do local product=Lib.GetProduct(id); Add(product.addonName or product.name) end
     for addon in pairs(inventory) do if string.find(addon,"^Booty") then Add(addon) end end
     table.sort(names)
