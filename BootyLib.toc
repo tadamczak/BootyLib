@@ -2,7 +2,7 @@
 ## Title: BootyLib
 ## Notes: Shared UI and integration library for Booty addons.
 ## Author: Mukla
-## Version: 0.2.0-dev.2
+## Version: 0.2.0-dev.3
 ## SavedVariables: BootyLibDB
 
 Core\Bootstrap.lua
@@ -16,7 +16,7 @@ Services\GuildDirectory.lua
 Core\SettingsSearch.lua
 UI\ComponentsAPI.lua
 UI\Components\Skins.lua
-UI\Components\Theme.lua
+UI\Components\StyledControlComponent.lua
 UI\Components\WindowStack.lua
 UI\Components\Common.lua
 UI\Components\ActionButton.lua

@@ -338,7 +338,9 @@ function Profiles.Create(providers,options)
             local section=snapshot.providers[provider.id]
             if not section then section={settings={},keys={}};snapshot.providers[provider.id]=section end
             section.settings=section.settings or {};section.keys=section.keys or {}
-            section.settings[field.key]=Copy(Read(field,db));section.keys[field.key]=true
+            local value=Copy(Read(field,db))
+            section.settings[field.key]=value
+            section.keys[field.key]=(value~=nil or not field.clearOnMissing) and true or nil
             if field.retiredKey and field.retiredKey~=field.key then
                 section.settings[field.retiredKey],section.keys[field.retiredKey]=nil,nil
             end
@@ -457,7 +459,7 @@ function Profiles.Create(providers,options)
             end
             Schemas(function(provider,db,field)
                 local found,value=Saved(effective,provider.id,field)
-                if found then table.insert(changes,Change(provider,db,field,value)) end
+                if found or field.clearOnMissing then table.insert(changes,Change(provider,db,field,value)) end
             end)
         end)
         if not ok then return false,tostring(failure) end

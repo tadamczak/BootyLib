@@ -11,9 +11,9 @@ function UI.CreateResizeGrip(parent, size, inset, classicSize, levelOffset)
     grip:SetWidth(size); grip:SetHeight(size)
     if levelOffset ~= false then grip:SetFrameLevel(parent:GetFrameLevel() + (levelOffset or 1)) end
     grip.texture = grip:CreateTexture(nil, "OVERLAY")
-    local function ApplySkin(skin)
+    local function ApplySkin()
         grip.texture:ClearAllPoints()
-        if skin == "classic" then
+        if UI.IsClassicSkin() then
             grip.texture:SetTexture(UI.ClassicAsset("Icons\\resize.tga"))
             grip.texture:SetVertexColor(1, 0.78, 0.24)
             grip.texture:SetPoint("CENTER", grip, "CENTER", 0, 0)
@@ -23,7 +23,6 @@ function UI.CreateResizeGrip(parent, size, inset, classicSize, levelOffset)
             grip.texture:SetVertexColor(1, 1, 1); grip.texture:SetAllPoints(grip)
         end
     end
-    ApplySkin(UI.IsClassicSkin() and "classic" or "default")
     UI.RegisterSkinCallback(ApplySkin)
     return grip
 end

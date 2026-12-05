@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0-dev.3 — 2026-12-05
+
+- Add shared skin defaults and a heading color preference for BootySuite profiles.
+
 ## 0.2.0-dev.2 — 2026-12-05
 
 - Add a dedicated shared component API and preserve the existing UI entry points for installed addons.

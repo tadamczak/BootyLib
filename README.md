@@ -17,4 +17,6 @@ Shared library for **Booty addons** on **WoW 1.12**.
 
 Configure each addon through its **Settings** gear.
 
+In BootySuite, shared skins and heading colors are under **Settings → General → Addon UI → General**.
+
 Settings that require an unavailable client feature are greyed out.

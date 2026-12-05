@@ -5,16 +5,110 @@ UI.Skins = UI.Skins or {}
 local Skins = UI.Skins
 local CLASSIC_ROOT = "Interface\\AddOns\\BootyLib\\Assets\\Skins\\Classic\\"
 
-Skins.definitions = {
-    default = { id = "default", name = "Classic WIP" },
-    classic = { id = "classic", name = "Default", root = CLASSIC_ROOT },
+local SkinDefaults = {
+    classicArtwork = false,
+    theme = {
+        classColors = {
+            WARRIOR = { r = 0.78, g = 0.61, b = 0.43 },
+            MAGE = { r = 0.41, g = 0.80, b = 0.94 },
+            ROGUE = { r = 1, g = 0.96, b = 0.41 },
+            DRUID = { r = 1, g = 0.49, b = 0.04 },
+            HUNTER = { r = 0.67, g = 0.83, b = 0.45 },
+            SHAMAN = { r = 0, g = 0.44, b = 0.87 },
+            PRIEST = { r = 1, g = 1, b = 1 },
+            WARLOCK = { r = 0.58, g = 0.51, b = 0.79 },
+            PALADIN = { r = 0.96, g = 0.55, b = 0.73 },
+        },
+        colors = {
+            goldText = { 0.82, 0.70, 0.43 },
+            goldIcon = { 0.82, 0.70, 0.43 },
+            activeGoldIcon = { 1, 0.82, 0.28 },
+            button = { 0.08, 0.07, 0.05, 0.96 },
+            buttonBorder = { 0.48, 0.38, 0.20, 1 },
+            highlight = { 1, 0.72, 0.12, 0.10 },
+            rowAlternate = { 1, 0.78, 0.25, 0.075 },
+            rowSelected = { 0.16, 0.20, 0.17, 0.82 },
+            rowSelectedBorder = { 0.46, 0.55, 0.47, 0.90 },
+        },
+        sizes = {
+            buttonHeight = 22,
+            rowHeight = 20,
+            contentMargin = 3,
+        },
+    },
 }
+
+local function CopyTokens(source)
+    local result = {}
+    for key, value in pairs(source) do
+        result[key] = type(value) == "table" and CopyTokens(value) or value
+    end
+    return result
+end
+
+-- Both API generations keep the same public palette identity.
+local activeStyle = { classicArtwork = SkinDefaults.classicArtwork, theme = CopyTokens(SkinDefaults.theme) }
+UI.Theme = activeStyle.theme
+
+local skins = {
+    { id = "classic", name = "Default", label = "Classic", root = CLASSIC_ROOT, classicArtwork = true },
+    { id = "default", name = "Classic WIP" },
+}
+local skinChoices = {}
+Skins.definitions = {}
+for index, definition in ipairs(skins) do
+    Skins.definitions[definition.id] = definition
+    skinChoices[index] = { value = definition.id, text = definition.label or definition.name }
+end
 Skins.controls = Skins.controls or {}
 Skins.surfaces = Skins.surfaces or {}
 Skins.navigation = Skins.navigation or {}
 Skins.callbacks = Skins.callbacks or {}
 Skins.scrollbars = Skins.scrollbars or {}
 Skins.current = Skins.current or "default"
+
+local headingAccentChoices = {
+    { value = "skin", text = "Use skin default" },
+    { value = "silver", text = "Silver" },
+    { value = "blue", text = "Soft blue" },
+}
+local headingAccents = {
+    silver = { 0.83, 0.87, 0.91 },
+    blue = { 0.58, 0.78, 0.95 },
+}
+local headings = setmetatable({}, { __mode = "k" })
+local headingPreference
+
+function UI.GetSkinChoices()
+    return skinChoices
+end
+
+function UI.GetHeadingAccentChoices()
+    return headingAccentChoices
+end
+
+function UI.NormalizeHeadingAccent(value)
+    if type(value) == "string" and headingAccents[value] then return value end
+end
+
+function UI.SetHeadingColor(label, fallback)
+    headings[label] = fallback
+    label:SetTextColor(unpack(activeStyle.headingAccent or fallback))
+end
+
+local function ApplyHeadingAccent(color)
+    local previous = activeStyle.headingAccent
+    if color == previous then return end
+    activeStyle.headingAccent = color
+    for label, fallback in pairs(headings) do
+        local old, new = previous or fallback, color or fallback
+        local r, g, b = label:GetTextColor()
+        -- Callers may apply their own status colors after creating a heading.
+        if math.abs(r - old[1]) < 0.001 and math.abs(g - old[2]) < 0.001 and math.abs(b - old[3]) < 0.001 then
+            label:SetTextColor(unpack(new))
+        end
+    end
+end
 
 local CLASSIC_ICONS = {
     roster = "roster", raid = "raids", statistics = "guild_stats", raidStatistics = "raid_stats",
@@ -586,9 +680,9 @@ end
 
 local function ApplyControl(entry)
     local button = entry.frame
-    if Skins.current ~= "classic" or button.bootyClassicVariant ~= "red" then entry.hovered = nil end
+    if not activeStyle.classicArtwork or button.bootyClassicVariant ~= "red" then entry.hovered = nil end
     local solid = button.bootyClassicKeepNormalSurface
-    if Skins.current == "classic" then
+    if activeStyle.classicArtwork then
         local useSelectedSurface = button.bootyClassicSelected and not button.bootyClassicKeepNormalSurface
         local variant = useSelectedSurface and "red" or (button.bootyClassicVariant or "dark")
         local state = (useSelectedSurface or variant == "red" or button.bootyClassicPersistentRed) and "selected" or "normal"
@@ -709,7 +803,7 @@ local function ApplyControl(entry)
     if button.label and button.bootyTextColor then button.label:SetTextColor(unpack(button.bootyClassicSelected and button.bootySelectedTextColor or button.bootyTextColor)) end
     if solid then
         ApplySolidButton(entry)
-    elseif Skins.current == "classic" and not button.bootyClassicCompactControl and button.bootyClassicVariant ~= "red" and not button.bootyClassicSelected then
+    elseif activeStyle.classicArtwork and not button.bootyClassicCompactControl and button.bootyClassicVariant ~= "red" and not button.bootyClassicSelected then
         UI.ApplyDropdownChoiceSurface(button)
         SetNineSliceShown(entry.classicSkin, false)
         if entry.classicSkin then
@@ -721,7 +815,7 @@ local function ApplyControl(entry)
         button:SetPushedTexture(nil); button:SetDisabledTexture(nil)
         if button.bootyClassicVariant == "red" or button.bootyClassicSelected then button:SetBackdropBorderColor(1, 0.78, 0.2, 1) end
     end
-    if button.label and not button.bootyTextColor and entry.hovered and Skins.current == "classic" and button.bootyClassicVariant == "red" and not button.bootyClassicDisabled then
+    if button.label and not button.bootyTextColor and entry.hovered and activeStyle.classicArtwork and button.bootyClassicVariant == "red" and not button.bootyClassicDisabled then
         entry.restR, entry.restG, entry.restB, entry.restA = button.label:GetTextColor()
         button.label:SetTextColor(0.82, 0.82, 0.78)
     end
@@ -738,7 +832,7 @@ local function ApplyControl(entry)
     end
     ApplySizedButtonGeometry(button, entry)
     if button.bootyBorderless then
-        if Skins.current == "classic" and entry.classicSkin and not solid then
+        if activeStyle.classicArtwork and entry.classicSkin and not solid then
             SetNineSliceShown(entry.classicSkin, false)
             local center = entry.classicSkin.textures[5]
             center:ClearAllPoints(); center:SetAllPoints(button)
@@ -805,7 +899,7 @@ local function ApplySurface(entry)
         frame:SetBackdropColor(0,0,0,0); frame:SetBackdropBorderColor(0,0,0,0)
         return
     end
-    if not frame.bootyUseNativeSurface and (Skins.current == "classic" or frame.bootyJoinedTop ~= nil or frame.bootyHorizontalBorders) then
+    if not frame.bootyUseNativeSurface and (activeStyle.classicArtwork or frame.bootyJoinedTop ~= nil or frame.bootyHorizontalBorders) then
         local style = SURFACE_STYLES[entry.kind] or SURFACE_STYLES.panel
         if entry.kind == "row" and not entry.classicFill then
             -- Rows have a fixed height and a horizontally authored surface.
@@ -873,7 +967,7 @@ end
 local function ApplyNavigation(entry)
     local icon = entry.frame.icon
     if not icon then return end
-    if Skins.current == "classic" then
+    if activeStyle.classicArtwork then
         local asset = CLASSIC_ICONS[entry.key]
         icon:SetTexture(asset and ClassicPath("Icons\\" .. asset .. ".tga") or entry.defaultIcon or ClassicPath("Icons\\about.tga"))
         if not entry.classicHoverBorder then entry.classicHoverBorder = CreateClassicHoverOutline(entry.frame, ClassicPath("Buttons\\dark-selected.tga"), true)
@@ -903,9 +997,9 @@ end
 local function RedHoverEnter()
     local entry = this.bootySkinEntry
     if entry.onEnter then entry.onEnter() end
-    if Skins.current == "classic" and not this.bootyClassicDisabled then this:SetBackdropBorderColor(1, 0.78, 0.2, 1) end
+    if activeStyle.classicArtwork and not this.bootyClassicDisabled then this:SetBackdropBorderColor(1, 0.78, 0.2, 1) end
     local enabled = not this.IsEnabled or this:IsEnabled()
-    if Skins.current ~= "classic" or this.bootyClassicVariant ~= "red" or this.bootyClassicCompactControl or this.bootyClassicDisabled or enabled == false or enabled == 0 then return end
+    if not activeStyle.classicArtwork or this.bootyClassicVariant ~= "red" or this.bootyClassicCompactControl or this.bootyClassicDisabled or enabled == false or enabled == 0 then return end
     if not entry.hovered then entry.restR, entry.restG, entry.restB, entry.restA = this.label:GetTextColor() end
     entry.hovered = true
     if not this.bootyTextColor then this.label:SetTextColor(0.82, 0.82, 0.78) end
@@ -919,7 +1013,7 @@ local function RedHoverLeave()
         else this.label:SetTextColor(entry.restR, entry.restG, entry.restB, entry.restA) end
     end
     if entry.onLeave then entry.onLeave() end
-    if Skins.current == "classic" then
+    if activeStyle.classicArtwork then
         if this.bootyClassicVariant == "red" or this.bootyClassicSelected then this:SetBackdropBorderColor(1, 0.78, 0.2, 1)
         else this:SetBackdropBorderColor(0.35, 0.35, 0.35, 1) end
     end
@@ -931,7 +1025,7 @@ function UI.RegisterSkinnedControl(frame, backdrop, background, border, highligh
     if not frame.bootyBorderSetterInstalled then
         local setBorder = frame.SetBackdropBorderColor
         frame.SetBackdropBorderColor = function(self, red, green, blue, alpha)
-            if self.bootyButtonArtwork or self.bootyBorderless or (Skins.current == "classic" and self.bootyClassicVariant == "red" and not self.bootyClassicCompactControl and not self.bootyClassicKeepNormalSurface) then
+            if self.bootyButtonArtwork or self.bootyBorderless or (activeStyle.classicArtwork and self.bootyClassicVariant == "red" and not self.bootyClassicCompactControl and not self.bootyClassicKeepNormalSurface) then
                 return setBorder(self, 0, 0, 0, 0)
             end
             return setBorder(self, red, green, blue, alpha)
@@ -1086,14 +1180,20 @@ function UI.GetSkin()
 end
 
 function UI.IsClassicSkin()
-    return Skins.current == "classic"
+    return activeStyle.classicArtwork
 end
 
-function UI.SetSkin(value, persist)
+local function ApplySkin(value, persist, reapply)
     local wanted = string.lower(tostring(value or "default"))
-    if not Skins.definitions[wanted] then wanted = "default" end
+    local definition = Skins.definitions[wanted]
+    if not definition then wanted, definition = "default", Skins.definitions.default end
+    local changed = wanted ~= Skins.current
     Skins.current = wanted
+    activeStyle.classicArtwork = definition.classicArtwork
+    if activeStyle.classicArtwork == nil then activeStyle.classicArtwork = SkinDefaults.classicArtwork end
     if persist and Skins.persist then Skins.persist(wanted) end
+    ApplyHeadingAccent(headingAccents[headingPreference or definition.headingAccent or SkinDefaults.headingAccent])
+    if not changed and not reapply then return wanted end
     local index
     for index = 1, table.getn(Skins.controls) do ApplyControl(Skins.controls[index]) end
     for index = 1, table.getn(Skins.surfaces) do ApplySurface(Skins.surfaces[index]) end
@@ -1101,6 +1201,15 @@ function UI.SetSkin(value, persist)
     for index = 1, table.getn(Skins.scrollbars) do ApplyScrollBar(Skins.scrollbars[index]) end
     for index = 1, table.getn(Skins.callbacks) do Skins.callbacks[index](wanted) end
     return wanted
+end
+
+function UI.SetSkin(value, persist)
+    return ApplySkin(value, persist, true)
+end
+
+function UI.ApplySkinPreferences(skin, headingAccent)
+    headingPreference = UI.NormalizeHeadingAccent(headingAccent)
+    return ApplySkin(skin)
 end
 
 -- Registration owns this reference. State changes affect one control; SetSkin
@@ -1114,7 +1223,7 @@ function UI.SetClassicButtonVariant(button, variant)
     local wanted = variant == "red" and "red" or "dark"
     if button.bootyClassicVariant == wanted then return end
     button.bootyClassicVariant = wanted
-    if Skins.current ~= "classic" then return end
+    if not activeStyle.classicArtwork then return end
     ApplyButtonState(button)
 end
 
@@ -1253,7 +1362,7 @@ function UI.SetClassicRowShade(row, even, hovered, selected)
         row.bootyClassicRowShade:SetAllPoints(row)
         row.bootyClassicRowShade:SetTexture(1, 1, 1, 1)
     end
-    if Skins.current == "classic" then
+    if activeStyle.classicArtwork then
         row.bootyClassicRowShade:SetAlpha(selected and 0.13 or hovered and 0.10 or even and 0.055 or 0.01)
         row.bootyClassicRowShade:Show()
     else row.bootyClassicRowShade:Hide() end

@@ -230,9 +230,9 @@ function Dashboard.CreateWindow(version, options)
     Booty.UI.ComponentsAPI.SetSurfaceHorizontalBorders(view.titleBar, false, true)
     view.title = view.titleBar:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     view.title:SetPoint("CENTER", view.titleBar, "CENTER", 0, 2); view.title:SetText(view.titleText or "Booty Suite")
-    view.title:SetTextColor(unpack(Booty.UI.ComponentsAPI.Theme.colors.goldText))
+    Booty.UI.ComponentsAPI.SetHeadingColor(view.title, Booty.UI.ComponentsAPI.Theme.colors.goldText)
     view.classicTitle = view.titleBar:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-    view.classicTitle:SetText(view.titleText); view.classicTitle:SetTextColor(unpack(Booty.UI.ComponentsAPI.Theme.colors.goldText))
+    view.classicTitle:SetText(view.titleText); Booty.UI.ComponentsAPI.SetHeadingColor(view.classicTitle, Booty.UI.ComponentsAPI.Theme.colors.goldText)
     -- Decorations follow the rendered title, not the old fixed-width wordmark.
     Dashboard.UpdateTitleMetrics(view)
     view.classicTitle:SetPoint("CENTER", view.titleBar, "CENTER", 0, 1); view.classicTitle:Hide()
@@ -302,8 +302,8 @@ function Dashboard.CreateWindow(version, options)
     view.contentShade = view.contentPanel:CreateTexture(nil, "BACKGROUND")
     view.contentShade:SetPoint("TOPLEFT", view.contentPanel, "TOPLEFT", 5, -5); view.contentShade:SetPoint("BOTTOMRIGHT", view.contentPanel, "BOTTOMRIGHT", -5, 5)
     view.contentShade:SetTexture(0.025, 0.022, 0.018, 0.96)
-    Booty.UI.ComponentsAPI.RegisterSkinCallback(function(skin)
-        local classic = skin == "classic"
+    Booty.UI.ComponentsAPI.RegisterSkinCallback(function()
+        local classic = Booty.UI.ComponentsAPI.IsClassicSkin()
         if view.minimized then
             Dashboard.ApplyChrome(view, function() end)
             return

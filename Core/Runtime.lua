@@ -190,7 +190,7 @@ function Runtime.Start()
     if type(MuklaOfficerSuiteDB) == "table" then Lib.LegacyMigration.Offer(MuklaOfficerSuiteDB, {id = "MuklaOfficerSuiteDB"}) end
     local db, failure = Lib.Data.Ensure("lib")
     if not db then Lib.Print(failure); return false, failure end
-    if Lib.UI.ComponentsAPI.SetSkin then Lib.UI.ComponentsAPI.SetSkin(db.uiSkin or "classic") end
+    Lib.UI.ComponentsAPI.ApplySkinPreferences(db.uiSkin or "classic", db.uiHeadingAccent)
     if Runtime.suite and Runtime.suite.Initialize then
         local ok, result, reason = pcall(Runtime.suite.Initialize)
         if not ok or result == false then return Failure(Runtime.suite, reason or result) end
@@ -246,7 +246,7 @@ function Runtime.StopProduct(id)
 end
 
 Lib.Data.RegisterOwner("lib", "BootyLibDB", function(key)
-    return key == "uiSkin" or key == "chatActionLogs" or key == "suppressLoginMessage" or key == "settingsProfiles" or key == "currentSettingsProfile" or key == "currentSettingsProfiles" or key == "addonSettingsProfiles"
+    return key == "uiSkin" or key == "uiHeadingAccent" or key == "chatActionLogs" or key == "suppressLoginMessage" or key == "settingsProfiles" or key == "currentSettingsProfile" or key == "currentSettingsProfiles" or key == "addonSettingsProfiles"
 end, function(db)
     if db.uiSkin == nil then db.uiSkin = "classic" end
     if db.chatActionLogs == nil then db.chatActionLogs = false end
