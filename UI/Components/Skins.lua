@@ -67,47 +67,8 @@ Skins.callbacks = Skins.callbacks or {}
 Skins.scrollbars = Skins.scrollbars or {}
 Skins.current = Skins.current or "default"
 
-local headingAccentChoices = {
-    { value = "skin", text = "Use skin default" },
-    { value = "silver", text = "Silver" },
-    { value = "blue", text = "Soft blue" },
-}
-local headingAccents = {
-    silver = { 0.83, 0.87, 0.91 },
-    blue = { 0.58, 0.78, 0.95 },
-}
-local headings = setmetatable({}, { __mode = "k" })
-local headingPreference
-
 function UI.GetSkinChoices()
     return skinChoices
-end
-
-function UI.GetHeadingAccentChoices()
-    return headingAccentChoices
-end
-
-function UI.NormalizeHeadingAccent(value)
-    if type(value) == "string" and headingAccents[value] then return value end
-end
-
-function UI.SetHeadingColor(label, fallback)
-    headings[label] = fallback
-    label:SetTextColor(unpack(activeStyle.headingAccent or fallback))
-end
-
-local function ApplyHeadingAccent(color)
-    local previous = activeStyle.headingAccent
-    if color == previous then return end
-    activeStyle.headingAccent = color
-    for label, fallback in pairs(headings) do
-        local old, new = previous or fallback, color or fallback
-        local r, g, b = label:GetTextColor()
-        -- Callers may apply their own status colors after creating a heading.
-        if math.abs(r - old[1]) < 0.001 and math.abs(g - old[2]) < 0.001 and math.abs(b - old[3]) < 0.001 then
-            label:SetTextColor(unpack(new))
-        end
-    end
 end
 
 local CLASSIC_ICONS = {
@@ -1192,7 +1153,6 @@ local function ApplySkin(value, persist, reapply)
     activeStyle.classicArtwork = definition.classicArtwork
     if activeStyle.classicArtwork == nil then activeStyle.classicArtwork = SkinDefaults.classicArtwork end
     if persist and Skins.persist then Skins.persist(wanted) end
-    ApplyHeadingAccent(headingAccents[headingPreference or definition.headingAccent or SkinDefaults.headingAccent])
     if not changed and not reapply then return wanted end
     local index
     for index = 1, table.getn(Skins.controls) do ApplyControl(Skins.controls[index]) end
@@ -1207,8 +1167,7 @@ function UI.SetSkin(value, persist)
     return ApplySkin(value, persist, true)
 end
 
-function UI.ApplySkinPreferences(skin, headingAccent)
-    headingPreference = UI.NormalizeHeadingAccent(headingAccent)
+function UI.ApplySkinPreferences(skin)
     return ApplySkin(skin)
 end
 

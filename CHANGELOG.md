@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0-dev.4 — 2026-12-05
+
+- Restore skin-defined heading colors.
+
 ## 0.2.0-dev.3 — 2026-12-05
 
 - Add shared skin defaults and a heading color preference for BootySuite profiles.

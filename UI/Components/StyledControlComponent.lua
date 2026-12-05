@@ -77,16 +77,14 @@ function UI.ApplyTextSizeDelta(label, parent)
     if font and size then label:SetFont(font, math.max(1, size + delta), flags) end
 end
 
-local function CreateTextPreset(parent, text, template, color, size, heading)
+local function CreateTextPreset(parent, text, template, color, size)
     local label = UI.CreateLabel(parent, nil, "OVERLAY", template)
     if size then
         local font, _, flags = label:GetFont()
         label:SetFont(font, size, flags)
     end
     UI.ApplyTextSizeDelta(label, parent)
-    local fallback = UI.TextColors[color or "white"] or UI.TextColors.white
-    if heading then UI.SetHeadingColor(label, fallback)
-    else label:SetTextColor(unpack(fallback)) end
+    label:SetTextColor(unpack(UI.TextColors[color or "white"] or UI.TextColors.white))
     label:SetText(text or "")
     return label
 end
@@ -147,9 +145,7 @@ function UI.SetHeadingIcon(label, key)
 end
 
 function UI.CreateHeading(parent, text, level, color, iconKey)
-    color = color or "orange"
-    local label = CreateTextPreset(parent, text, "GameFontNormalLarge", color,
-        UI.HeadingSizes[level or 1] or UI.HeadingSizes[1], color == "gold" or color == "orange")
+    local label = CreateTextPreset(parent, text, "GameFontNormalLarge", color or "orange", UI.HeadingSizes[level or 1] or UI.HeadingSizes[1])
     if iconKey then UI.SetHeadingIcon(label, iconKey) end
     return label
 end
