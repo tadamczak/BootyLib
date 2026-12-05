@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0-dev.2 — 2026-12-05
+
+- Add a dedicated shared component API and preserve the existing UI entry points for installed addons.
+
 ## 0.2.0-dev.1 — 2026-12-05
 
 - Share panel, list, menu, icon and resize control styling through BootyLib.

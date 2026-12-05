@@ -1,5 +1,5 @@
 local Booty = BootyLib
-local UI = Booty.UI.Components
+local UI = Booty.UI.ComponentsAPI
 
 UI.Skins = UI.Skins or {}
 local Skins = UI.Skins

@@ -161,7 +161,7 @@ end
 function Booty.GetProfilingTargets()
     local descriptor = Diagnostics.CreateProfilingDescriptor(Booty.version,
         "Shared guild-directory operations and responsive UI layout. Nested callers retain inclusive time; this is selected Lua work, not total UI or addon CPU.")
-    local core, ui = Booty.Core, Booty.UI and Booty.UI.Components
+    local core, ui = Booty.Core, Booty.UI and Booty.UI.ComponentsAPI
     Diagnostics.AddProfilingFunction(descriptor, core and core.Runtime, "RefreshDirectory", "Guild directory refresh")
     Diagnostics.AddProfilingFunction(descriptor, Booty.GuildDirectory, "Step", "Guild directory scan step")
     Diagnostics.AddProfilingFunction(descriptor, ui, "LayoutFlow", "UI flow layout")

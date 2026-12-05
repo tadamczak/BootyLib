@@ -1,4 +1,4 @@
-local UI = BootyLib.UI.Components
+local UI = BootyLib.UI.ComponentsAPI
 
 local textures = {
     pressed = "Interface\\Buttons\\UI-Quickslot-Depress",

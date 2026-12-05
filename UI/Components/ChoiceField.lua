@@ -1,4 +1,4 @@
-local UI = BootyLib.UI.Components
+local UI = BootyLib.UI.ComponentsAPI
 
 local function ToggleChoices()
     if this.panel:IsVisible() then this.panel:Hide() else this:RefreshChoiceValues();this.panel:Show() end

@@ -1,5 +1,5 @@
 local Booty = BootyLib
-local UI = Booty.UI.Components
+local UI = Booty.UI.ComponentsAPI
 
 UI.FilterPanel = UI.FilterPanel or {}
 local FilterPanel = UI.FilterPanel

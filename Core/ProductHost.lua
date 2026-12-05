@@ -1,5 +1,5 @@
 local Lib = BootyLib
-local UI = Lib.UI.Components
+local UI = Lib.UI.ComponentsAPI
 local ProductHost = {}
 Lib.Core.ProductHost = ProductHost
 local serial = 0

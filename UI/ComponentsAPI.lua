@@ -1,7 +1,7 @@
 local Booty = BootyLib
 Booty.UI = Booty.UI or {}
-Booty.UI.Components = Booty.UI.Components or {}
-local Components = Booty.UI.Components
+Booty.UI.ComponentsAPI = Booty.UI.ComponentsAPI or {}
+local Components = Booty.UI.ComponentsAPI
 
 -- A sibling control must receive the same click that dismisses a popup.
 -- The lower outside catcher cannot see clicks already handled by that control.

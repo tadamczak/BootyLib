@@ -1,5 +1,5 @@
 local Booty = BootyLib
-local UI = Booty.UI.Components
+local UI = Booty.UI.ComponentsAPI
 UI.MinimizedWindowHeight = 30
 
 function UI.CreateResizeGrip(parent, size, inset, classicSize, levelOffset)

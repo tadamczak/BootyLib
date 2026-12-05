@@ -190,7 +190,7 @@ function Runtime.Start()
     if type(MuklaOfficerSuiteDB) == "table" then Lib.LegacyMigration.Offer(MuklaOfficerSuiteDB, {id = "MuklaOfficerSuiteDB"}) end
     local db, failure = Lib.Data.Ensure("lib")
     if not db then Lib.Print(failure); return false, failure end
-    if Lib.UI.Components.SetSkin then Lib.UI.Components.SetSkin(db.uiSkin or "classic") end
+    if Lib.UI.ComponentsAPI.SetSkin then Lib.UI.ComponentsAPI.SetSkin(db.uiSkin or "classic") end
     if Runtime.suite and Runtime.suite.Initialize then
         local ok, result, reason = pcall(Runtime.suite.Initialize)
         if not ok or result == false then return Failure(Runtime.suite, reason or result) end

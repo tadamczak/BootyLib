@@ -1,4 +1,4 @@
-local UI = BootyLib.UI.Components
+local UI = BootyLib.UI.ComponentsAPI
 local serial = 0
 local DEPTH_LIMIT, ROW_HEIGHT, GAP = 4, 20, 2
 local BRANCH_GAP = 1

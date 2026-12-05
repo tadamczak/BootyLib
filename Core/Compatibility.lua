@@ -29,8 +29,8 @@ end
 
 -- Supply the generic visual factory dependency without UI reaching into Core.
 Booty.UI = Booty.UI or {}
-Booty.UI.Components = Booty.UI.Components or {}
-Booty.UI.Components.ItemIcon = Compatibility.ItemIcon
+Booty.UI.ComponentsAPI = Booty.UI.ComponentsAPI or {}
+Booty.UI.ComponentsAPI.ItemIcon = Compatibility.ItemIcon
 
 -- Keep the client implementation when an extension provides it. Never install a
 -- global shim: other addons retain their own standard-library contract.

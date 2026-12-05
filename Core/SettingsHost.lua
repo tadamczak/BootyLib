@@ -1,4 +1,4 @@
-local Lib, UI = BootyLib, BootyLib.UI.Components
+local Lib, UI = BootyLib, BootyLib.UI.ComponentsAPI
 local SettingsHost = { windows = {} }
 Lib.Core.SettingsHost = SettingsHost
 local serial = 0
