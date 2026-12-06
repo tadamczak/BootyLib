@@ -834,6 +834,22 @@ function UI.CreateMenuItem(parent, text, width, height, centered)
     return button
 end
 
+function UI.SetTextureFill(texture, red, green, blue, alpha)
+    if alpha == nil then return texture:SetTexture(red, green, blue) end
+    return texture:SetTexture(red, green, blue, alpha)
+end
+
+function UI.SetTextureTint(texture, red, green, blue, alpha)
+    if alpha == nil then return texture:SetVertexColor(red, green, blue) end
+    return texture:SetVertexColor(red, green, blue, alpha)
+end
+
+function UI.SetTextureCoordinates(texture, first, second, third, fourth, fifth, sixth, seventh, eighth)
+    -- Forward the rectangle or four corners without constructing a vararg table.
+    if fifth == nil then return texture:SetTexCoord(first, second, third, fourth) end
+    return texture:SetTexCoord(first, second, third, fourth, fifth, sixth, seventh, eighth)
+end
+
 function UI.SetTextureSource(texture, source, left, right, top, bottom)
     texture:SetTexture(source)
     if left ~= nil then texture:SetTexCoord(left, right, top, bottom) end

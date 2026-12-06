@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0-dev.6 — 2026-12-06
+
+- Add shared texture fill, tint and crop operations for addon controls.
+
 ## 0.2.0-dev.5 — 2026-12-06
 
 - Read Suite version information from its registered host descriptor or client metadata.
