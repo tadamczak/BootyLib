@@ -851,8 +851,9 @@ function UI.SetTextureCoordinates(texture, first, second, third, fourth, fifth, 
 end
 
 function UI.SetTextureSource(texture, source, left, right, top, bottom)
-    texture:SetTexture(source)
+    local applied = texture:SetTexture(source)
     if left ~= nil then texture:SetTexCoord(left, right, top, bottom) end
+    return applied
 end
 
 function UI.SetItemArtwork(texture, source)

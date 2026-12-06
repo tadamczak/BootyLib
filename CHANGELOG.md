@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0-dev.7 — 2026-12-06
+
+- Return the native texture write result through the shared UI API.
+
 ## 0.2.0-dev.6 — 2026-12-06
 
 - Add shared texture fill, tint and crop operations for addon controls.
