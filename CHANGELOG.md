@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 — 2026-12-06
+
+- Keep the existing UI API available for older addons while introducing a separate component API.
+- Restore appearance per skin and profile and share texture controls across addons.
+
 ## 0.2.0-dev.7 — 2026-12-06
 
 - Return the native texture write result through the shared UI API.
@@ -27,6 +32,11 @@
 ## 0.2.0-dev.1 — 2026-12-05
 
 - Share panel, list, menu, icon and resize control styling through BootyLib.
+
+## 0.1.1 — 2026-12-04
+
+- Keep unavailable settings groups and their controls disabled while preserving pending edits.
+- Resolve cached item icons in tooltips and tables on stock and extended WoW 1.12 clients.
 
 ## 0.1.1-dev.5 — 2026-12-04
 
