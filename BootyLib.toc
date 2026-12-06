@@ -2,7 +2,7 @@
 ## Title: BootyLib
 ## Notes: Shared UI and integration library for Booty addons.
 ## Author: Mukla
-## Version: 0.2.0
+## Version: 1.0.0-dev.1
 ## SavedVariables: BootyLibDB
 
 Core\Bootstrap.lua
@@ -39,4 +39,3 @@ Core\SettingsHost.lua
 Core\ProductHost.lua
 Core\ProductCommands.lua
 Core\Runtime.lua
-UI\LegacyUIAPI.lua
