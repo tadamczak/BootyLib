@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1-dev.3 — 2026-12-06
+
+- Keep shared progress fills inside the existing border while preserving readable labels.
+
 ## 1.0.1-dev.2 — 2026-12-06
 
 - Add split captions and status colors for measured progress bars.

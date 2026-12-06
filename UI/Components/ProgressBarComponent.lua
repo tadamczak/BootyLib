@@ -12,6 +12,7 @@ local tones = {
     complete = { fill = { 0.25, 0.48, 0.24 }, label = { 0.72, 0.93, 0.67 } },
     neutral = { fill = { 0.35, 0.34, 0.31 }, label = { 0.88, 0.86, 0.81 } },
 }
+local fillInset = 4
 local captionInset, captionGap = 7, 8
 
 local function LayoutCaptions(bar)
@@ -41,8 +42,21 @@ end
 
 -- Custom contour fills use the bar for values and replace its built-in artwork.
 function ProgressBar.SetArtwork(bar, artwork)
-    if artwork == false then return bar:SetStatusBarTexture(nil) end
-    return bar:SetStatusBarTexture(artwork or ProgressBar.nativeArtwork)
+    local fill = bar.statusFill or bar
+    if artwork == false then return fill:SetStatusBarTexture(nil) end
+    return fill:SetStatusBarTexture(artwork or ProgressBar.nativeArtwork)
+end
+
+local function GetProgressValue(bar)
+    return bar.statusFill:GetValue()
+end
+
+local function SetProgressValue(bar, value)
+    bar.statusFill:SetValue(value)
+end
+
+local function SetProgressRange(bar, minimum, maximum)
+    bar.statusFill:SetMinMaxValues(minimum, maximum)
 end
 
 local function OnProgressUpdate()
@@ -50,7 +64,7 @@ local function OnProgressUpdate()
     local percent = math.min(this.progressCap, math.floor((GetTime() - this.startedAt) * this.progressRate))
     if percent ~= this.progressPercent then
         this.progressPercent = percent
-        this:SetValue(percent)
+        this.statusFill:SetValue(percent)
         this.text:SetText(this.progressLabel .. "... " .. percent .. "%")
     end
     -- The controller continues its request; an animation at its cap is idle.
@@ -73,19 +87,28 @@ local function OnProgressHide()
 end
 
 function ProgressBar.Create(parent, width, height, splitLabels)
-    local bar = CreateFrame("StatusBar", nil, parent)
+    local bar = CreateFrame("Frame", nil, parent)
     bar:SetWidth(width or 280)
     bar:SetHeight(height or 16)
-    ProgressBar.SetArtwork(bar)
-    bar:SetStatusBarColor(tones.active.fill[1], tones.active.fill[2], tones.active.fill[3], 1)
-    bar:SetMinMaxValues(0, 100)
     bar:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 8, edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
     bar:SetBackdropColor(0.03, 0.03, 0.03, 0.97)
-    bar.text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    -- Native StatusBar artwork spans its own bounds. Keep those bounds inside the border artwork.
+    local fill = CreateFrame("StatusBar", nil, bar)
+    fill:SetPoint("TOPLEFT", bar, "TOPLEFT", fillInset, -fillInset)
+    fill:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -fillInset, fillInset)
+    bar.statusFill = fill
+    -- Older callers set values directly when the shared SetStatus function is unavailable.
+    bar.GetValue = GetProgressValue
+    bar.SetValue = SetProgressValue
+    bar.SetMinMaxValues = SetProgressRange
+    ProgressBar.SetArtwork(bar)
+    fill:SetStatusBarColor(tones.active.fill[1], tones.active.fill[2], tones.active.fill[3], 1)
+    fill:SetMinMaxValues(0, 100)
+    bar.text = fill:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     if splitLabels then
         ConfigureCaption(bar.text, "LEFT")
         bar.text:SetPoint("LEFT", bar, "LEFT", captionInset, 0)
-        bar.detailText = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        bar.detailText = fill:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         ConfigureCaption(bar.detailText, "RIGHT")
         bar.detailText:SetPoint("RIGHT", bar, "RIGHT", -captionInset, 0)
         bar:SetScript("OnSizeChanged", function() LayoutCaptions(this) end)
@@ -105,17 +128,18 @@ function ProgressBar.SetStatus(bar, label, detail, done, total, tone)
         bar.startedAt = nil
         SetProgressUpdate(bar)
     end
+    local fill = bar.statusFill
     if type(done) == "number" and done == done and type(total) == "number" and total > 0 and total - total == 0 then
-        bar:SetMinMaxValues(0, total)
-        bar:SetValue(math.max(0, math.min(done, total)))
+        fill:SetMinMaxValues(0, total)
+        fill:SetValue(math.max(0, math.min(done, total)))
     else
-        bar:SetMinMaxValues(0, 1)
-        bar:SetValue(0)
+        fill:SetMinMaxValues(0, 1)
+        fill:SetValue(0)
     end
     local colors = tones[tone] or tones.neutral
     if bar.statusColors ~= colors then
         bar.statusColors = colors
-        bar:SetStatusBarColor(colors.fill[1], colors.fill[2], colors.fill[3], 1)
+        fill:SetStatusBarColor(colors.fill[1], colors.fill[2], colors.fill[3], 1)
         bar.text:SetTextColor(colors.label[1], colors.label[2], colors.label[3], 1)
     end
     if bar.detailText then SetDetail(bar, detail)
@@ -124,10 +148,11 @@ function ProgressBar.SetStatus(bar, label, detail, done, total, tone)
 end
 
 function ProgressBar.Start(bar, label, startedAt, rate, cap)
+    local fill = bar.statusFill
     if bar.statusColors then
         bar.statusColors = nil
-        bar:SetMinMaxValues(0, 100)
-        bar:SetStatusBarColor(tones.active.fill[1], tones.active.fill[2], tones.active.fill[3], 1)
+        fill:SetMinMaxValues(0, 100)
+        fill:SetStatusBarColor(tones.active.fill[1], tones.active.fill[2], tones.active.fill[3], 1)
         bar.text:SetTextColor(1, 1, 1, 1)
     end
     if bar.detailText then SetDetail(bar, "") end
@@ -137,7 +162,7 @@ function ProgressBar.Start(bar, label, startedAt, rate, cap)
     bar.progressCap = cap or 94
     bar.active = true
     bar.progressPercent = 0
-    bar:SetValue(0)
+    fill:SetValue(0)
     bar.text:SetText(bar.progressLabel .. "... 0%")
     bar:Show()
     SetProgressUpdate(bar)
@@ -151,6 +176,6 @@ function ProgressBar.Stop(bar)
 end
 
 function ProgressBar.Complete(bar)
-    bar:SetValue(100)
+    bar.statusFill:SetValue(100)
     ProgressBar.Stop(bar)
 end
