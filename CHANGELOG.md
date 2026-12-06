@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1-dev.2 — 2026-12-06
+
+- Add split captions and status colors for measured progress bars.
+
 ## 1.0.1-dev.1 — 2026-12-06
 
 - Declare the shared UI exports in ComponentsAPI and align Lua filenames with their roles.

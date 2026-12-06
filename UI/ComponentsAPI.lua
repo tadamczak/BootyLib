@@ -153,6 +153,7 @@ Public.ProgressBar = {}
 Public.ProgressBar.Complete = Internal.ProgressBar.Complete
 Public.ProgressBar.Create = Internal.ProgressBar.Create
 Public.ProgressBar.SetArtwork = Internal.ProgressBar.SetArtwork
+Public.ProgressBar.SetStatus = Internal.ProgressBar.SetStatus
 Public.ProgressBar.Start = Internal.ProgressBar.Start
 Public.ProgressBar.Stop = Internal.ProgressBar.Stop
 Public.ProgressBar.nativeArtwork = Internal.ProgressBar.nativeArtwork
