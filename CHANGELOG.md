@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0 — 2026-12-06
+
+- Remove the deprecated UI interface. Use BootyRaider 2.0.1 or later.
+
 ## 1.0.0-dev.1 — 2026-12-06
 
 - Remove the deprecated UI interface. Use BootyRaider 2.0.1 or later.
