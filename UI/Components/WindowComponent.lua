@@ -3,8 +3,8 @@ local Window = {}
 local projectBackdrop = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 12, insets = { left = 4, right = 4, top = 4, bottom = 4 } }
 local projectBorder = { edgeFile = projectBackdrop.edgeFile, edgeSize = projectBackdrop.edgeSize, insets = projectBackdrop.insets }
 local projectBorderColor = { 0.68, 0.54, 0.27, 1 }
-Booty.UI.ComponentsAPI.Window = Window
-Window.MinimizedHeight = Booty.UI.ComponentsAPI.MinimizedWindowHeight or 30
+Booty.UI.Internal.Window = Window
+Window.MinimizedHeight = Booty.UI.Internal.MinimizedWindowHeight or 30
 
 function Window.ApplyPanelSurface(frame, opacity, skinned)
     opacity = opacity or 1
@@ -12,7 +12,7 @@ function Window.ApplyPanelSurface(frame, opacity, skinned)
     frame:SetBackdropColor(0.02, 0.02, 0.02, opacity)
     frame:SetBackdropBorderColor(unpack(projectBorderColor))
     if skinned then
-        Booty.UI.ComponentsAPI.RegisterSkinnedSurface(frame, "panel", projectBackdrop, { 0.02, 0.02, 0.02, opacity }, projectBorderColor)
+        Booty.UI.Internal.RegisterSkinnedSurface(frame, "panel", projectBackdrop, { 0.02, 0.02, 0.02, opacity }, projectBorderColor)
     end
 end
 
@@ -35,7 +35,7 @@ function Window.ApplyProjectSurface(frame, scale, centeredOwner, backgroundOpaci
     -- Registered dropdowns may already own a skinned nine-slice. Hide it before
     -- applying the native project border, including after a skin change.
     frame.bootyUseNativeSurface = true
-    if Booty.UI.ComponentsAPI.SetSurfaceCompact then Booty.UI.ComponentsAPI.SetSurfaceCompact(frame, false) end
+    if Booty.UI.Internal.SetSurfaceCompact then Booty.UI.Internal.SetSurfaceCompact(frame, false) end
     local backdrop=projectBackdrop
     if scale and scale~=1 then
         backdrop=frame.bootyScaledProjectBackdrop
@@ -68,7 +68,7 @@ local contentBorderColor = { 0.36, 0.36, 0.34, 1 }
 
 function Window.ApplyContentSurface(frame, footer)
     local backdrop = footer and footerBackdrop or contentBackdrop
-    Booty.UI.ComponentsAPI.RegisterSkinnedSurface(frame, "content", backdrop, contentColor, contentBorderColor)
+    Booty.UI.Internal.RegisterSkinnedSurface(frame, "content", backdrop, contentColor, contentBorderColor)
 end
 
 function Window.ApplyFittedContentSurface(frame, owner)
@@ -95,7 +95,7 @@ end
 
 function Window.Create(options)
     local view
-    local window = Booty.UI.ComponentsAPI.CreateContainer(options.name, UIParent)
+    local window = Booty.UI.Internal.CreateContainer(options.name, UIParent)
     window:SetWidth(780); window:SetHeight(620)
     window:SetPoint("CENTER", UIParent, "CENTER", 40, 10)
     window:SetFrameStrata("FULLSCREEN_DIALOG"); window:SetFrameLevel(200); window:SetMovable(true); window:SetResizable(true)
@@ -107,7 +107,7 @@ function Window.Create(options)
     local windowBackdrop = projectBackdrop
     Window.ApplyProjectSurface(window)
 
-    local titleBar = Booty.UI.ComponentsAPI.CreateContainer(nil, window)
+    local titleBar = Booty.UI.Internal.CreateContainer(nil, window)
     titleBar:SetFrameLevel(window:GetFrameLevel() + 1)
     local function ApplyTitleBarGeometry(minimized)
         local inset = (minimized or options.plainHeader) and -4 or -8
@@ -116,35 +116,35 @@ function Window.Create(options)
     end
     ApplyTitleBarGeometry(false)
     if not options.plainHeader then
-        Booty.UI.ComponentsAPI.RegisterSkinnedSurface(titleBar, "title", { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } }, { 0.025, 0.022, 0.018, 0.98 }, { 0.42, 0.42, 0.40, 1 })
+        Booty.UI.Internal.RegisterSkinnedSurface(titleBar, "title", { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } }, { 0.025, 0.022, 0.018, 0.98 }, { 0.42, 0.42, 0.40, 1 })
     end
-    local title = Booty.UI.ComponentsAPI.CreateHeading(titleBar, "", options.compact and 3 or 1, "gold", options.icon or "settings")
+    local title = Booty.UI.Internal.CreateHeading(titleBar, "", options.compact and 3 or 1, "gold", options.icon or "settings")
     if options.compact then local font, size, flags = title:GetFont(); title:SetFont(font, size - 1, flags) end
     title:SetPoint("LEFT", titleBar, "LEFT", options.plainHeader and 4 or 8, 0); title:SetText(options.title)
-    local close = Booty.UI.ComponentsAPI.CreateWindowButton(titleBar, nil, "close")
+    local close = Booty.UI.Internal.CreateWindowButton(titleBar, nil, "close")
     close:SetPoint("RIGHT", titleBar, "RIGHT", -4, 0)
-    local minimize = Booty.UI.ComponentsAPI.CreateWindowButton(titleBar, nil, "minimize")
+    local minimize = Booty.UI.Internal.CreateWindowButton(titleBar, nil, "minimize")
     minimize:SetPoint("RIGHT", close, "LEFT", -4, 0)
     local settings
     if options.onSettings then
-        settings = Booty.UI.ComponentsAPI.CreateSettingsButton(titleBar)
+        settings = Booty.UI.Internal.CreateSettingsButton(titleBar)
         settings:SetPoint("RIGHT", minimize, "LEFT", -4, 0)
         settings:SetScript("OnClick", function() return options.onSettings(window) end)
-        Booty.UI.ComponentsAPI.AttachTooltip(settings, "Settings", "Open settings for this addon.")
+        Booty.UI.Internal.AttachTooltip(settings, "Settings", "Open settings for this addon.")
         title:SetPoint("RIGHT", settings, "LEFT", -6, 0)
     end
-    local content = Booty.UI.ComponentsAPI.CreateContainer(nil, window)
+    local content = Booty.UI.Internal.CreateContainer(nil, window)
     content:SetFrameLevel(window:GetFrameLevel() + 1)
     content:SetPoint("TOPLEFT", titleBar, "BOTTOMLEFT", 0, 0); content:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -4, options.compact and 4 or 14)
     content.bootyUseNativeSurface = false
-    Booty.UI.ComponentsAPI.RegisterSkinnedSurface(content, "content", options.plainHeader and windowBackdrop or { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } }, { 0.02, 0.02, 0.02, 1 }, options.plainHeader and {0.68,0.54,0.27,1} or { 0.36, 0.36, 0.34, 1 })
-    if options.plainHeader then Booty.UI.ComponentsAPI.JoinSurfaceEdges(content, true, false) end
-    local resize = Booty.UI.ComponentsAPI.CreateResizeGrip(window)
+    Booty.UI.Internal.RegisterSkinnedSurface(content, "content", options.plainHeader and windowBackdrop or { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } }, { 0.02, 0.02, 0.02, 1 }, options.plainHeader and {0.68,0.54,0.27,1} or { 0.36, 0.36, 0.34, 1 })
+    if options.plainHeader then Booty.UI.Internal.JoinSurfaceEdges(content, true, false) end
+    local resize = Booty.UI.Internal.CreateResizeGrip(window)
     if options.compact then
         resize.texture:Hide(); resize:ClearAllPoints(); resize:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", 0, 0)
     end
     resize:SetFrameLevel(window:GetFrameLevel() + 1); resize:EnableMouse(true)
-    Booty.UI.ComponentsAPI.AttachTooltip(resize, "Resize Settings", "Drag to change the window size.")
+    Booty.UI.Internal.AttachTooltip(resize, "Resize Settings", "Drag to change the window size.")
     resize:SetScript("OnMouseDown", function() window:StartSizing("BOTTOMRIGHT") end)
     resize:SetScript("OnMouseUp", function() window:StopMovingOrSizing(); if view then options.update(view) end end)
 
@@ -189,7 +189,7 @@ function Window.Create(options)
             ApplyTitleBarGeometry(false)
             if options.minimizedWidth then ApplyResizeBounds(window.expandedWidth, window.expandedHeight)
             else window:SetHeight(window.expandedHeight or 620) end
-            content:Show(); resize:Show(); view.viewport:Show(); Booty.UI.ComponentsAPI.SetWindowButtonAction(minimize, "minimize")
+            content:Show(); resize:Show(); view.viewport:Show(); Booty.UI.Internal.SetWindowButtonAction(minimize, "minimize")
             options.update(view)
         else
             window.minimized = true; window.expandedHeight = window:GetHeight(); window.expandedWidth = window:GetWidth()
@@ -202,7 +202,7 @@ function Window.Create(options)
                 window:SetMinResize(width, height); window:SetMaxResize(width, height)
                 ResizeKeepingTop(width, height)
             else window:SetHeight(height) end
-            Booty.UI.ComponentsAPI.SetWindowButtonAction(minimize, "maximize")
+            Booty.UI.Internal.SetWindowButtonAction(minimize, "maximize")
         end
     end)
     local function FinishOpen()
@@ -225,7 +225,7 @@ function Window.Create(options)
         local minimized = window.minimized
         window.minimized = false
         ApplyResizeBounds(minimized and window.expandedWidth or nil, minimized and window.expandedHeight or nil)
-        content:Show(); resize:Show(); Booty.UI.ComponentsAPI.SetWindowButtonAction(minimize, "minimize")
+        content:Show(); resize:Show(); Booty.UI.Internal.SetWindowButtonAction(minimize, "minimize")
         window:Show(); view.viewport:SetVerticalScroll(0); view.viewport:Show()
         if view.scrollBar then view.scrollBar:SetValue(0) end
         if options.refresh then options.refresh(view) end
@@ -251,13 +251,13 @@ function Window.Create(options)
     window.resizeGrip = resize
     window.ApplyResizeBounds = ApplyResizeBounds
     window:Hide()
-    if Booty.UI.ComponentsAPI.WindowStack then Booty.UI.ComponentsAPI.WindowStack.Register(window, {owner = options.owner}) end
+    if Booty.UI.Internal.WindowStack then Booty.UI.Internal.WindowStack.Register(window, {owner = options.owner}) end
     return window
 end
 
 -- Attached panels inherit visibility from their feature page and follow the owner's anchors.
 function Window.CreateAttached(parent, owner, width, height, onClose)
-    local C = Booty.UI.ComponentsAPI
+    local C = Booty.UI.Internal
     local frame = C.CreateContainer(nil, parent)
     frame:SetWidth(width); frame:SetHeight(height)
     frame:SetPoint("TOPLEFT", owner, "TOPRIGHT", 0, 0)
@@ -276,7 +276,7 @@ end
 
 -- Compact project dialog chrome shared by feature dialogs.
 function Window.StyleProjectDialog(frame, iconKey)
-    local UI = Booty.UI.ComponentsAPI
+    local UI = Booty.UI.Internal
     Window.ApplyProjectSurface(frame)
     UI.RegisterSkinCallback(function() Window.ApplyProjectSurface(frame) end)
     frame:SetMovable(true); frame:EnableMouse(true); frame:RegisterForDrag("LeftButton")
@@ -303,7 +303,7 @@ function Window.StyleProjectDialog(frame, iconKey)
 end
 
 function Window.CreateProjectConfirmation(name, title, action, iconKey, options)
-    local UI = Booty.UI.ComponentsAPI
+    local UI = Booty.UI.Internal
     local frame = UI.CreateConfirmation(name, options)
     frame.title:SetText(title); Window.StyleProjectDialog(frame, iconKey or "info")
     frame:SetWidth(320); frame:SetHeight(118)
@@ -332,7 +332,7 @@ end
 -- The caller owns persistence and content layout; resizing never scales fonts.
 function Window.MakeResizable(frame, options)
     frame:SetResizable(true);frame:SetMinResize(options.minWidth,options.minHeight)
-    local grip=Booty.UI.ComponentsAPI.CreateResizeGrip(frame);frame.resizeGrip=grip
+    local grip=Booty.UI.Internal.CreateResizeGrip(frame);frame.resizeGrip=grip
     local busy
     local function Layout()
         if busy then return end;busy=true

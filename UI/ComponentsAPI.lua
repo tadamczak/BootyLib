@@ -1,143 +1,302 @@
-local Booty = BootyLib
-Booty.UI = Booty.UI or {}
-Booty.UI.ComponentsAPI = Booty.UI.ComponentsAPI or {}
-local Components = Booty.UI.ComponentsAPI
+-- Publish the component contract after the implementation files are loaded.
+-- Entries in the internal namespace are private unless listed here.
+local Public = BootyLib.UI.ComponentsAPI
+local Internal = BootyLib.UI.Internal
 
--- A sibling control must receive the same click that dismisses a popup.
--- The lower outside catcher cannot see clicks already handled by that control.
-function Components.DismissDropdownForControl(control)
-    local panel = Components.openDropdownPanel
-    if not panel or control == panel.toggle then return end
-    local ancestor = control
-    while ancestor do
-        if ancestor == panel or ancestor.bootyDropdownRoot == panel then return end
-        ancestor = ancestor.GetParent and ancestor:GetParent()
-    end
-    panel:Hide()
-end
+-- Shared with addon-owned menus, including previously released Raid Groups.
+Public.openDropdownPanel = nil
 
-local function ControlMouseDown()
-    Components.DismissDropdownForControl(this)
-    if Components.WindowStack then Components.WindowStack.FocusFrom(this) end
-end
+Public.AddToolbarBackground = Internal.AddToolbarBackground
+Public.AnchorTooltip = Internal.AnchorTooltip
+Public.AnchorTooltipRightOfCursor = Internal.AnchorTooltipRightOfCursor
+Public.ApplyButtonCaptionBaseline = Internal.ApplyButtonCaptionBaseline
+Public.ApplyDropdownChoiceSurface = Internal.ApplyDropdownChoiceSurface
+Public.ApplyGoldRadialHighlight = Internal.ApplyGoldRadialHighlight
+Public.ApplyInsetSurface = Internal.ApplyInsetSurface
+Public.ApplyListSurface = Internal.ApplyListSurface
+Public.ApplyNativeActionButtonSurface = Internal.ApplyNativeActionButtonSurface
+Public.ApplyRowBackground = Internal.ApplyRowBackground
+Public.ApplyScrollRange = Internal.ApplyScrollRange
+Public.ApplySelectionListStyle = Internal.ApplySelectionListStyle
+Public.ApplySkinPreferences = Internal.ApplySkinPreferences
+Public.ApplyTextSizeDelta = Internal.ApplyTextSizeDelta
 
-local function WrapControlMouseDown(handler)
-    -- Capture this specific handler. A later hook can safely call GetScript's
-    -- previous callback without recursing through a mutable owner field.
-    return function()
-        Components.DismissDropdownForControl(this)
-        if Components.WindowStack then Components.WindowStack.FocusFrom(this) end
-        handler()
-    end
-end
+Public.ArtBar = {}
+Public.ArtBar.Apply = Internal.ArtBar.Apply
+Public.ArtBar.Create = Internal.ArtBar.Create
+Public.ArtBar.SetValue = Internal.ArtBar.SetValue
 
-function Components.InstallControlInput(control)
-    if control.bootyInputInstalled then return control end
-    control.bootyInputInstalled = true
-    local setScript = control.SetScript
-    control.bootyMouseDownHandler = control:GetScript("OnMouseDown")
-    control.SetScript = function(self, eventName, handler)
-        if eventName == "OnMouseDown" then
-            self.bootyMouseDownHandler = handler
-            setScript(self, eventName, handler and WrapControlMouseDown(handler) or ControlMouseDown)
-        else setScript(self, eventName, handler) end
-    end
-    setScript(control, "OnMouseDown", control.bootyMouseDownHandler and WrapControlMouseDown(control.bootyMouseDownHandler) or ControlMouseDown)
-    return control
-end
+Public.AttachGoldHoverBorder = Internal.AttachGoldHoverBorder
+Public.AttachLabelTooltip = Internal.AttachLabelTooltip
+Public.AttachPlaceholder = Internal.AttachPlaceholder
+Public.AttachSubtleRowHover = Internal.AttachSubtleRowHover
+Public.AttachTooltip = Internal.AttachTooltip
+Public.BindCheckboxLabel = Internal.BindCheckboxLabel
+Public.CalculateVisibleRows = Internal.CalculateVisibleRows
+Public.ClassicAsset = Internal.ClassicAsset
+Public.CreateArrowButton = Internal.CreateArrowButton
+Public.CreateAspectImage = Internal.CreateAspectImage
+Public.CreateButton = Internal.CreateButton
+Public.CreateCascadingMenu = Internal.CreateCascadingMenu
+Public.CreateCheckButton = Internal.CreateCheckButton
+Public.CreateChoiceField = Internal.CreateChoiceField
+Public.CreateClassIcon = Internal.CreateClassIcon
+Public.CreateClippedContent = Internal.CreateClippedContent
+Public.CreateColumnLabel = Internal.CreateColumnLabel
+Public.CreateComponentLabel = Internal.CreateComponentLabel
+Public.CreateConfirmation = Internal.CreateConfirmation
+Public.CreateContainer = Internal.CreateContainer
+Public.CreateContextMenu = Internal.CreateContextMenu
+Public.CreateControl = Internal.CreateControl
+Public.CreateDatePicker = Internal.CreateDatePicker
+Public.CreateDeleteButton = Internal.CreateDeleteButton
+Public.CreateDropdownButton = Internal.CreateDropdownButton
+Public.CreateDropdownPanel = Internal.CreateDropdownPanel
+Public.CreateEditField = Internal.CreateEditField
+Public.CreateFramedEditBox = Internal.CreateFramedEditBox
+Public.CreateGoldToolbarButton = Internal.CreateGoldToolbarButton
+Public.CreateHeading = Internal.CreateHeading
+Public.CreateIconButton = Internal.CreateIconButton
+Public.CreateItemListDialog = Internal.CreateItemListDialog
+Public.CreateLabel = Internal.CreateLabel
+Public.CreateMenuItem = Internal.CreateMenuItem
+Public.CreateMessageFrame = Internal.CreateMessageFrame
+Public.CreateModel = Internal.CreateModel
+Public.CreateNativeActionButtonFeedback = Internal.CreateNativeActionButtonFeedback
+Public.CreateNoteDisplay = Internal.CreateNoteDisplay
+Public.CreatePerformanceBackground = Internal.CreatePerformanceBackground
+Public.CreateProjectLeftAccent = Internal.CreateProjectLeftAccent
+Public.CreateReadOnlyDialog = Internal.CreateReadOnlyDialog
+Public.CreateReadOnlyInput = Internal.CreateReadOnlyInput
+Public.CreateResizeGrip = Internal.CreateResizeGrip
+Public.CreateResponsiveCanvas = Internal.CreateResponsiveCanvas
+Public.CreateScrollFrame = Internal.CreateScrollFrame
+Public.CreateSearchBox = Internal.CreateSearchBox
+Public.CreateSelectionButton = Internal.CreateSelectionButton
+Public.CreateSettingsButton = Internal.CreateSettingsButton
+Public.CreateSliderFrame = Internal.CreateSliderFrame
+Public.CreateStatusFrame = Internal.CreateStatusFrame
+Public.CreateTextArea = Internal.CreateTextArea
+Public.CreateTextEditor = Internal.CreateTextEditor
+Public.CreateTextPrompt = Internal.CreateTextPrompt
+Public.CreateTexture = Internal.CreateTexture
+Public.CreateToolbarSurface = Internal.CreateToolbarSurface
+Public.CreateTooltip = Internal.CreateTooltip
+Public.CreateWindowButton = Internal.CreateWindowButton
 
--- Stock 1.12 sizes an unconstrained FontString through GetHeight (as in
--- Blizzard's StaticPopup_Resize). GetStringHeight is an optional backport.
--- Reuse one native measuring label for fixed-height/anchored source labels;
--- callers pass their resolved width, so stale child geometry is never a gutter.
-local textHeightProbe
-local probeFont, probeSize, probeFlags, probeSpacing, probeNonSpaceWrap
-function Components.MeasureTextHeight(label, resolvedWidth, nonSpaceWrap)
-    if resolvedWidth then resolvedWidth = math.max(1, resolvedWidth - (label.bootyHeadingIconInset or 0)) end
-    if resolvedWidth then label.bootyTextMeasureWidth = math.max(1, resolvedWidth) end
-    -- Backported GetStringHeight uses the current label rectangle. An explicit
-    -- next width belongs to the reusable probe, never the visible source label.
-    if not resolvedWidth and type(label.GetStringHeight) == "function" then return label:GetStringHeight() or 0 end
-    local text = label:GetText()
-    if not text or text == "" then return 0 end
-    if not textHeightProbe then
-        textHeightProbe = Components.CreateLabel(UIParent, nil, "ARTWORK", "GameFontHighlightSmall")
-        textHeightProbe:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
-        textHeightProbe:SetHeight(0); textHeightProbe:SetAlpha(0)
-        textHeightProbe:SetJustifyH("LEFT"); textHeightProbe:SetJustifyV("TOP")
-    end
-    local font, size, flags = label:GetFont()
-    if font ~= probeFont or size ~= probeSize or flags ~= probeFlags then
-        textHeightProbe:SetFont(font, size, flags)
-        probeFont, probeSize, probeFlags = font, size, flags
-    end
-    local spacing = type(label.GetSpacing) == "function" and label:GetSpacing() or 0
-    if spacing ~= probeSpacing and type(textHeightProbe.SetSpacing) == "function" then
-        textHeightProbe:SetSpacing(spacing); probeSpacing = spacing
-    end
-    if type(label.CanNonSpaceWrap) == "function" then nonSpaceWrap = label:CanNonSpaceWrap() end
-    nonSpaceWrap = nonSpaceWrap and true or false
-    if nonSpaceWrap ~= probeNonSpaceWrap and type(textHeightProbe.SetNonSpaceWrap) == "function" then
-        textHeightProbe:SetNonSpaceWrap(nonSpaceWrap); probeNonSpaceWrap = nonSpaceWrap
-    end
-    textHeightProbe:SetWidth(label.bootyTextMeasureWidth or math.max(1, label:GetWidth()))
-    textHeightProbe:SetText(text)
-    local height
-    if type(label.GetStringHeight) == "function" and type(textHeightProbe.GetStringHeight) == "function" then height = textHeightProbe:GetStringHeight()
-    else height = textHeightProbe:GetHeight() end
-    textHeightProbe:SetText("") -- Do not keep transient dialog text after measuring it.
-    return height or 0
-end
+Public.Dashboard = {}
+Public.Dashboard.ApplyChrome = Internal.Dashboard.ApplyChrome
+Public.Dashboard.ApplyMinimizedChrome = Internal.Dashboard.ApplyMinimizedChrome
+Public.Dashboard.BindResize = Internal.Dashboard.BindResize
+Public.Dashboard.BindWindow = Internal.Dashboard.BindWindow
+Public.Dashboard.CreateMinimapButton = Internal.Dashboard.CreateMinimapButton
+Public.Dashboard.CreatePages = Internal.Dashboard.CreatePages
+Public.Dashboard.CreateStatusBar = Internal.Dashboard.CreateStatusBar
+Public.Dashboard.CreateWindow = Internal.Dashboard.CreateWindow
+Public.Dashboard.GetChromeLayout = Internal.Dashboard.GetChromeLayout
+Public.Dashboard.HeaderNeedsCompactTitle = Internal.Dashboard.HeaderNeedsCompactTitle
+Public.Dashboard.OpenWindow = Internal.Dashboard.OpenWindow
+Public.Dashboard.PlaceWindowControls = Internal.Dashboard.PlaceWindowControls
+Public.Dashboard.ResolveMinimapPosition = Internal.Dashboard.ResolveMinimapPosition
+Public.Dashboard.RestoreGeometry = Internal.Dashboard.RestoreGeometry
+Public.Dashboard.SetBottomTabSeam = Internal.Dashboard.SetBottomTabSeam
+Public.Dashboard.SetStatus = Internal.Dashboard.SetStatus
+Public.Dashboard.SetTabBody = Internal.Dashboard.SetTabBody
+Public.Dashboard.ToggleWindow = Internal.Dashboard.ToggleWindow
+Public.Dashboard.UpdateTitleMetrics = Internal.Dashboard.UpdateTitleMetrics
 
--- Native construction is confined to this package. Feature modules compose
--- instances and attach domain callbacks; factories never reach into a module.
-local function TrackFrame(frame)
-    return Components.WindowStack and Components.WindowStack.Track(frame) or frame
-end
-function Components.CreateContainer(name, parent, template)
-    return TrackFrame(CreateFrame("Frame", name, parent, template))
-end
+Public.DismissDropdownForControl = Internal.DismissDropdownForControl
 
-function Components.CreateModel(name, parent, template)
-    return TrackFrame(CreateFrame("Model", name, parent, template))
-end
+Public.ExtractedSurface = {}
+Public.ExtractedSurface.Apply = Internal.ExtractedSurface.Apply
+Public.ExtractedSurface.Refresh = Internal.ExtractedSurface.Refresh
 
-function Components.CreateTooltip(name, parent, template)
-    return TrackFrame(CreateFrame("GameTooltip", name, parent, template or "GameTooltipTemplate"))
-end
+Public.ExtractedTextures = Internal.ExtractedTextures
 
-function Components.CreateControl(name, parent, template)
-    return Components.InstallControlInput(TrackFrame(CreateFrame("Button", name, parent, template)))
-end
+Public.FilterPanel = {}
+Public.FilterPanel.Refresh = Internal.FilterPanel.Refresh
+Public.FilterPanel.SetCaption = Internal.FilterPanel.SetCaption
 
-function Components.CreateCheckButton(name, parent, template)
-    return Components.InstallControlInput(TrackFrame(CreateFrame("CheckButton", name, parent, template)))
-end
+Public.FitButtonLabel = Internal.FitButtonLabel
+Public.GetFrameSpan = Internal.GetFrameSpan
+Public.GetItemLabel = Internal.GetItemLabel
+Public.GetProductIcon = Internal.GetProductIcon
+Public.GetSkin = Internal.GetSkin
+Public.GetSkinChoices = Internal.GetSkinChoices
+Public.GetTextSizeDelta = Internal.GetTextSizeDelta
+Public.HUDTextures = Internal.HUDTextures
+Public.HandleItemClick = Internal.HandleItemClick
+Public.HeadingSizes = Internal.HeadingSizes
+Public.HideOpaquePopup = Internal.HideOpaquePopup
+Public.InstallControlInput = Internal.InstallControlInput
+Public.IsClassicSkin = Internal.IsClassicSkin
+Public.IsRoundedTextureShown = Internal.IsRoundedTextureShown
+Public.ItemIcon = Internal.ItemIcon
+Public.JoinSurfaceEdges = Internal.JoinSurfaceEdges
+Public.KeepTooltipAboveWindows = Internal.KeepTooltipAboveWindows
+Public.LayoutAspectImage = Internal.LayoutAspectImage
+Public.LayoutFlow = Internal.LayoutFlow
+Public.LayoutPerformanceBackground = Internal.LayoutPerformanceBackground
+Public.LayoutResponsiveCanvas = Internal.LayoutResponsiveCanvas
+Public.MakeTextAreaScrollable = Internal.MakeTextAreaScrollable
+Public.MeasureTextHeight = Internal.MeasureTextHeight
+Public.MinimizedWindowHeight = Internal.MinimizedWindowHeight
+Public.MoveEditorSurface = Internal.MoveEditorSurface
+Public.NativeActionButtonTextures = Internal.NativeActionButtonTextures
 
-function Components.CreateScrollFrame(name, parent, template)
-    return TrackFrame(CreateFrame("ScrollFrame", name, parent, template))
-end
+Public.Navigation = {}
+Public.Navigation.Create = Internal.Navigation.Create
+Public.Navigation.FitTabCaption = Internal.Navigation.FitTabCaption
+Public.Navigation.SetActive = Internal.Navigation.SetActive
 
-function Components.CreateMessageFrame(name, parent, template)
-    return TrackFrame(CreateFrame("ScrollingMessageFrame", name, parent, template))
-end
+Public.ProgressBar = {}
+Public.ProgressBar.Complete = Internal.ProgressBar.Complete
+Public.ProgressBar.Create = Internal.ProgressBar.Create
+Public.ProgressBar.SetArtwork = Internal.ProgressBar.SetArtwork
+Public.ProgressBar.Start = Internal.ProgressBar.Start
+Public.ProgressBar.Stop = Internal.ProgressBar.Stop
+Public.ProgressBar.nativeArtwork = Internal.ProgressBar.nativeArtwork
 
-function Components.CreateSliderFrame(name, parent, template)
-    return TrackFrame(CreateFrame("Slider", name, parent, template))
-end
+Public.ReflowControlText = Internal.ReflowControlText
+Public.RefreshClippedContent = Internal.RefreshClippedContent
+Public.RefreshDropdownLayers = Internal.RefreshDropdownLayers
+Public.RegisterDialogSurface = Internal.RegisterDialogSurface
+Public.RegisterEscapeDialog = Internal.RegisterEscapeDialog
+Public.RegisterSkinCallback = Internal.RegisterSkinCallback
+Public.RegisterSkinnedControl = Internal.RegisterSkinnedControl
+Public.RegisterSkinnedNavigation = Internal.RegisterSkinnedNavigation
+Public.RegisterSkinnedScrollBar = Internal.RegisterSkinnedScrollBar
+Public.RegisterSkinnedSurface = Internal.RegisterSkinnedSurface
+Public.ResolveScrollLayout = Internal.ResolveScrollLayout
+Public.RoundedTextureRow = Internal.RoundedTextureRow
+Public.SelectableTableRowEnter = Internal.SelectableTableRowEnter
+Public.SelectableTableRowLeave = Internal.SelectableTableRowLeave
+Public.SetActionButtonIcon = Internal.SetActionButtonIcon
+Public.SetActionButtonOutlineOpacity = Internal.SetActionButtonOutlineOpacity
+Public.SetAlternatingRowColor = Internal.SetAlternatingRowColor
+Public.SetAtlasHighlight = Internal.SetAtlasHighlight
+Public.SetAtlasOutline = Internal.SetAtlasOutline
+Public.SetAtlasSurface = Internal.SetAtlasSurface
+Public.SetAttentionPulse = Internal.SetAttentionPulse
+Public.SetButtonArtwork = Internal.SetButtonArtwork
+Public.SetButtonBorderless = Internal.SetButtonBorderless
+Public.SetButtonEnabled = Internal.SetButtonEnabled
+Public.SetButtonLabelInsets = Internal.SetButtonLabelInsets
+Public.SetButtonTextColor = Internal.SetButtonTextColor
+Public.SetChevronButtonIcon = Internal.SetChevronButtonIcon
+Public.SetClassIcon = Internal.SetClassIcon
+Public.SetClassicButtonCompact = Internal.SetClassicButtonCompact
+Public.SetClassicButtonDisabled = Internal.SetClassicButtonDisabled
+Public.SetClassicButtonGold = Internal.SetClassicButtonGold
+Public.SetClassicButtonIcon = Internal.SetClassicButtonIcon
+Public.SetClassicButtonLabelOffset = Internal.SetClassicButtonLabelOffset
+Public.SetClassicButtonSelected = Internal.SetClassicButtonSelected
+Public.SetClassicButtonVariant = Internal.SetClassicButtonVariant
+Public.SetClassicRowShade = Internal.SetClassicRowShade
+Public.SetContourTexture = Internal.SetContourTexture
+Public.SetHeadingIcon = Internal.SetHeadingIcon
+Public.SetInsetBorder = Internal.SetInsetBorder
+Public.SetItemArtwork = Internal.SetItemArtwork
+Public.SetListSurfaceAccent = Internal.SetListSurfaceAccent
+Public.SetListSurfaceHovered = Internal.SetListSurfaceHovered
+Public.SetNativeActionButtonBackground = Internal.SetNativeActionButtonBackground
+Public.SetNativeActionButtonHover = Internal.SetNativeActionButtonHover
+Public.SetNavigationTabBorder = Internal.SetNavigationTabBorder
+Public.SetOpenButtonBorder = Internal.SetOpenButtonBorder
+Public.SetProjectButtonOutline = Internal.SetProjectButtonOutline
+Public.SetRoundedHoverSurface = Internal.SetRoundedHoverSurface
+Public.SetRoundedTexture = Internal.SetRoundedTexture
+Public.SetRoundedTextureColor = Internal.SetRoundedTextureColor
+Public.SetRowColor = Internal.SetRowColor
+Public.SetScrollBarVisible = Internal.SetScrollBarVisible
+Public.SetSkin = Internal.SetSkin
+Public.SetSkinPersistence = Internal.SetSkinPersistence
+Public.SetSurfaceBorderVisible = Internal.SetSurfaceBorderVisible
+Public.SetSurfaceCompact = Internal.SetSurfaceCompact
+Public.SetSurfaceHorizontalBorders = Internal.SetSurfaceHorizontalBorders
+Public.SetSurfaceTransparent = Internal.SetSurfaceTransparent
+Public.SetTextureBackground = Internal.SetTextureBackground
+Public.SetTextureCoordinates = Internal.SetTextureCoordinates
+Public.SetTextureFill = Internal.SetTextureFill
+Public.SetTextureSource = Internal.SetTextureSource
+Public.SetTextureTint = Internal.SetTextureTint
+Public.SetWindowButtonAction = Internal.SetWindowButtonAction
 
-function Components.CreateEditField(name, parent, template)
-    return TrackFrame(CreateFrame("EditBox", name, parent, template))
-end
+Public.Settings = {}
+Public.Settings.CreateAccordion = Internal.Settings.CreateAccordion
+Public.Settings.CreateCheckbox = Internal.Settings.CreateCheckbox
+Public.Settings.CreateColor = Internal.Settings.CreateColor
+Public.Settings.CreateFactory = Internal.Settings.CreateFactory
+Public.Settings.CreatePercentageField = Internal.Settings.CreatePercentageField
+Public.Settings.CreateSavedCheckbox = Internal.Settings.CreateSavedCheckbox
+Public.Settings.CreateSavedTextField = Internal.Settings.CreateSavedTextField
+Public.Settings.CreateSection = Internal.Settings.CreateSection
+Public.Settings.CreateSectionAccordion = Internal.Settings.CreateSectionAccordion
+Public.Settings.CreateSlider = Internal.Settings.CreateSlider
+Public.Settings.LayoutGrid = Internal.Settings.LayoutGrid
+Public.Settings.OnViewportSizeChanged = Internal.Settings.OnViewportSizeChanged
+Public.Settings.SetCheckboxEnabled = Internal.Settings.SetCheckboxEnabled
+Public.Settings.SetSliderEnabled = Internal.Settings.SetSliderEnabled
+Public.Settings.SetTextFieldEnabled = Internal.Settings.SetTextFieldEnabled
+Public.Settings.SynchronizeSlider = Internal.Settings.SynchronizeSlider
+Public.Settings.UpdateScroll = Internal.Settings.UpdateScroll
 
-function Components.CreateStatusFrame(name, parent, template)
-    return TrackFrame(CreateFrame("StatusBar", name, parent, template))
-end
+Public.ShortenText = Internal.ShortenText
+Public.ShowItemTooltip = Internal.ShowItemTooltip
+Public.ShowOpaquePopup = Internal.ShowOpaquePopup
+Public.SizeClassicButton = Internal.SizeClassicButton
+Public.StyleActionButton = Internal.StyleActionButton
+Public.StyleButton = Internal.StyleButton
+Public.StyleDropdownChoice = Internal.StyleDropdownChoice
+Public.StyleProjectPopup = Internal.StyleProjectPopup
+Public.StyleSelectableTableRow = Internal.StyleSelectableTableRow
+Public.StyleWarmListRow = Internal.StyleWarmListRow
 
-function Components.CreateLabel(parent, name, layer, template)
-    return parent:CreateFontString(name, layer, template)
-end
+Public.Table = {}
+Public.Table.AllocateColumnWidths = Internal.Table.AllocateColumnWidths
+Public.Table.ApplyHeaderHover = Internal.Table.ApplyHeaderHover
+Public.Table.Cell = Internal.Table.Cell
+Public.Table.Create = Internal.Table.Create
+Public.Table.CreateHeader = Internal.Table.CreateHeader
+Public.Table.CreatePageSwitchButton = Internal.Table.CreatePageSwitchButton
+Public.Table.FitHeaders = Internal.Table.FitHeaders
+Public.Table.LayoutViewport = Internal.Table.LayoutViewport
+Public.Table.ResetRowBackdrop = Internal.Table.ResetRowBackdrop
 
-function Components.CreateTexture(parent, name, layer, template)
-    return parent:CreateTexture(name, layer, template)
-end
+Public.TextColors = Internal.TextColors
+Public.Theme = Internal.Theme
+Public.UpdateScrollFrame = Internal.UpdateScrollFrame
+Public.UpdateWarmListBorder = Internal.UpdateWarmListBorder
+Public.WarmListEnter = Internal.WarmListEnter
+Public.WarmListLeave = Internal.WarmListLeave
+
+Public.Window = {}
+Public.Window.ApplyContentSurface = Internal.Window.ApplyContentSurface
+Public.Window.ApplyFittedContentSurface = Internal.Window.ApplyFittedContentSurface
+Public.Window.ApplyPanelSurface = Internal.Window.ApplyPanelSurface
+Public.Window.ApplyProjectBorder = Internal.Window.ApplyProjectBorder
+Public.Window.ApplyProjectSurface = Internal.Window.ApplyProjectSurface
+Public.Window.ApplyResizableProjectSurface = Internal.Window.ApplyResizableProjectSurface
+Public.Window.Create = Internal.Window.Create
+Public.Window.CreateAttached = Internal.Window.CreateAttached
+Public.Window.CreateProjectConfirmation = Internal.Window.CreateProjectConfirmation
+Public.Window.MakeResizable = Internal.Window.MakeResizable
+Public.Window.MinimizedHeight = Internal.Window.MinimizedHeight
+Public.Window.SetProjectSurfaceOpacity = Internal.Window.SetProjectSurfaceOpacity
+Public.Window.StyleProjectDialog = Internal.Window.StyleProjectDialog
+
+Public.WindowStack = {}
+Public.WindowStack.Attach = Internal.WindowStack.Attach
+Public.WindowStack.FocusFrom = Internal.WindowStack.FocusFrom
+Public.WindowStack.GetBand = Internal.WindowStack.GetBand
+Public.WindowStack.GetOwner = Internal.WindowStack.GetOwner
+Public.WindowStack.GetWindow = Internal.WindowStack.GetWindow
+Public.WindowStack.Raise = Internal.WindowStack.Raise
+Public.WindowStack.Register = Internal.WindowStack.Register
+Public.WindowStack.SetOwner = Internal.WindowStack.SetOwner
+Public.WindowStack.Sync = Internal.WindowStack.Sync
+Public.WindowStack.Track = Internal.WindowStack.Track
+Public.WindowStack.WithOwner = Internal.WindowStack.WithOwner
+Public.WindowStack.bandSize = Internal.WindowStack.bandSize
+Public.WindowStack.overlays = Internal.WindowStack.overlays
+Public.WindowStack.windows = Internal.WindowStack.windows

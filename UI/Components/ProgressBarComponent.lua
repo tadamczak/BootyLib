@@ -1,5 +1,5 @@
 local Booty = BootyLib
-local UI = Booty.UI.ComponentsAPI
+local UI = Booty.UI.Internal
 
 local ProgressBar = {}
 UI.ProgressBar = ProgressBar

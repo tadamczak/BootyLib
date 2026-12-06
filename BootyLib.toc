@@ -2,40 +2,41 @@
 ## Title: BootyLib
 ## Notes: Shared UI and integration library for Booty addons.
 ## Author: Mukla
-## Version: 1.0.0-dev.1
+## Version: 1.0.1-dev.1
 ## SavedVariables: BootyLibDB
 
 Core\Bootstrap.lua
-Core\Compatibility.lua
-Core\ClientCapabilities.lua
-Core\Diagnostics.lua
+Core\ClientCompatibilityAdapter.lua
+Core\ClientCapabilitiesAdapter.lua
+Core\DiagnosticsAPI.lua
 Services\VersionService.lua
-Core\Data.lua
-Core\LegacyMigration.lua
-Services\GuildDirectory.lua
-Core\SettingsSearch.lua
-UI\ComponentsAPI.lua
+Core\SavedDataAPI.lua
+Core\LegacyMigrationService.lua
+Services\GuildDirectoryService.lua
+Core\SettingsSearchService.lua
+UI\Components\NativeControlsComponent.lua
 UI\Components\Skins.lua
 UI\Components\StyledControlComponent.lua
-UI\Components\WindowStack.lua
-UI\Components\Common.lua
-UI\Components\ActionButton.lua
-UI\Components\ExtractedTextures.lua
-UI\Components\ExtractedSurface.lua
-UI\Components\ChoiceField.lua
-UI\Components\Dashboard.lua
-UI\Components\ProgressBar.lua
-UI\Components\HUDTextures.lua
-UI\Components\HUDResourceTextures.lua
-UI\Components\ArtBar.lua
-UI\Components\Table.lua
-UI\Components\FilterPanel.lua
-UI\Components\SettingsComponents.lua
-UI\Components\Window.lua
-UI\Components\CascadingMenu.lua
-UI\Components\Navigation.lua
-Core\SettingsProfiles.lua
-Core\SettingsHost.lua
-Core\ProductHost.lua
-Core\ProductCommands.lua
-Core\Runtime.lua
+UI\Components\WindowStackController.lua
+UI\Components\CommonControlsComponent.lua
+UI\Components\ActionButtonComponent.lua
+UI\Components\ExtractedTexturesConstants.lua
+UI\Components\ExtractedSurfaceComponent.lua
+UI\Components\ChoiceFieldComponent.lua
+UI\Components\DashboardComponent.lua
+UI\Components\ProgressBarComponent.lua
+UI\Components\HUDTexturesConstants.lua
+UI\Components\HUDResourceTexturesConstants.lua
+UI\Components\ArtBarComponent.lua
+UI\Components\TableComponent.lua
+UI\Components\FilterPanelComponent.lua
+UI\Components\SettingsControlsComponent.lua
+UI\Components\WindowComponent.lua
+UI\Components\CascadingMenuComponent.lua
+UI\Components\NavigationComponent.lua
+UI\ComponentsAPI.lua
+Core\SettingsProfilesService.lua
+Core\SettingsHostController.lua
+Core\ProductHostController.lua
+Core\ProductCommandsController.lua
+Core\ProductRuntimeAPI.lua

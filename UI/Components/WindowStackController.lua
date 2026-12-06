@@ -1,5 +1,5 @@
 -- One event-driven stack for every Booty product; never patch foreign frames.
-local UI = BootyLib.UI.ComponentsAPI
+local UI = BootyLib.UI.Internal
 local Stack = {windows = {}, overlays = {}, bandSize = 512}
 UI.WindowStack = Stack
 local order, context, applying = {}, nil, false

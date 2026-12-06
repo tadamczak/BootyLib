@@ -1,4 +1,4 @@
-local UI = BootyLib.UI.ComponentsAPI
+local UI = BootyLib.UI.Internal
 local B = {}; UI.ArtBar = B
 local function UV(bar, x, y)
     local u, v = x, y

@@ -1,5 +1,6 @@
 local Booty = BootyLib
-local UI = Booty.UI.ComponentsAPI
+local UI = Booty.UI.Internal
+local Public = Booty.UI.ComponentsAPI
 UI.MinimizedWindowHeight = 30
 
 function UI.CreateResizeGrip(parent, size, inset, classicSize, levelOffset)
@@ -241,11 +242,11 @@ function UI.CreateDropdownPanel(parent, toggle, width, height, levelOffset)
     panel.dismiss = dismiss
     panel.options = {}
     panel:SetScript("OnShow", function()
-        if UI.openDropdownPanel and UI.openDropdownPanel ~= panel then UI.openDropdownPanel:Hide() end
-        UI.openDropdownPanel = panel
+        if Public.openDropdownPanel and Public.openDropdownPanel ~= panel then Public.openDropdownPanel:Hide() end
+        Public.openDropdownPanel = panel
         UI.RefreshDropdownLayers(panel, toggle); dismiss:Show()
     end)
-    panel:SetScript("OnHide", function() dismiss:Hide(); if UI.openDropdownPanel == panel then UI.openDropdownPanel = nil end end)
+    panel:SetScript("OnHide", function() dismiss:Hide(); if Public.openDropdownPanel == panel then Public.openDropdownPanel = nil end end)
     UI.StyleProjectPopup(panel)
     panel:Hide()
     if UI.WindowStack then

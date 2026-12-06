@@ -1,10 +1,10 @@
 local Booty = BootyLib
 
-Booty.UI.ComponentsAPI.Settings = Booty.UI.ComponentsAPI.Settings or {}
-local Settings = Booty.UI.ComponentsAPI.Settings
+Booty.UI.Internal.Settings = Booty.UI.Internal.Settings or {}
+local Settings = Booty.UI.Internal.Settings
 
 function Settings.CreateSection(parent, title, y)
-    local heading = Booty.UI.ComponentsAPI.CreateHeading(parent, "", 2, "orange", "settings")
+    local heading = Booty.UI.Internal.CreateHeading(parent, "", 2, "orange", "settings")
     heading:SetPoint("TOPLEFT", parent, "TOPLEFT", 12, y)
     heading:SetText(title)
     local rule = parent:CreateTexture(nil, "ARTWORK")
@@ -16,15 +16,15 @@ function Settings.CreateSection(parent, title, y)
 end
 
 function Settings.CreateAccordion(parent, text, y, iconKey)
-    local button = Booty.UI.ComponentsAPI.CreateControl(nil, parent)
+    local button = Booty.UI.Internal.CreateControl(nil, parent)
     button:SetPoint("TOPLEFT", parent, "TOPLEFT", 24, y)
     button:SetWidth(180)
     button:SetHeight(16)
     button:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 8, edgeSize = 8, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
     button:SetBackdropColor(0, 0, 0, 0)
     button:SetBackdropBorderColor(0, 0, 0, 0)
-    button.label = Booty.UI.ComponentsAPI.CreateHeading(button, "", 3, "orange")
-    button.indicator = Booty.UI.ComponentsAPI.CreateHeading(button, "+", 3, "orange")
+    button.label = Booty.UI.Internal.CreateHeading(button, "", 3, "orange")
+    button.indicator = Booty.UI.Internal.CreateHeading(button, "+", 3, "orange")
     button.indicator:SetPoint("LEFT", button, "LEFT", 0, 0)
     button.indicator:SetJustifyH("LEFT"); button.indicator:SetJustifyV("MIDDLE")
     local function FitIndicator()
@@ -77,7 +77,7 @@ function Settings.CreateSectionAccordion(parent, text, y, inset, headingLevel, i
     local button = Settings.CreateAccordion(parent, text, y, false)
     button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, y)
     button:SetHeight(20)
-    button.label:SetTextColor(unpack(Booty.UI.ComponentsAPI.TextColors.gold))
+    button.label:SetTextColor(unpack(Booty.UI.Internal.TextColors.gold))
     button:SetHighlightTexture(nil)
     button.sectionFill = button:CreateTexture(nil, "BACKGROUND")
     button.sectionFill:SetTexture("Interface\\Buttons\\WHITE8X8")
@@ -88,7 +88,7 @@ function Settings.CreateSectionAccordion(parent, text, y, inset, headingLevel, i
     button.sectionFade:SetGradientAlpha("HORIZONTAL", 0.82, 0.70, 0.43, 0.24, 0.82, 0.70, 0.43, 0)
     button.sectionFade:SetPoint("TOPLEFT", button.sectionFill, "TOPRIGHT", 0, 0); button.sectionFade:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 0, 0)
     button.ruleCap = button:CreateTexture(nil, "ARTWORK")
-    local ornament = Booty.UI.ComponentsAPI.ClassicAsset("Decor\\title-right.tga")
+    local ornament = Booty.UI.Internal.ClassicAsset("Decor\\title-right.tga")
     button.rule:SetTexture(ornament); button.rule:SetTexCoord(5/128, 100/128, 0, 1)
     button.ruleCap:SetTexture(ornament); button.ruleCap:SetTexCoord(100/128, 1, 0, 1)
     button.rule:SetVertexColor(1, 1, 1, 1); button.ruleCap:SetVertexColor(1, 1, 1, 1)
@@ -122,8 +122,8 @@ function Settings.CreateSectionAccordion(parent, text, y, inset, headingLevel, i
     button:SetScript("OnShow", function() this:RefreshRule() end)
     button.sectionFill:SetWidth(30); button:SetExpanded(false)
     local font, _, flags = button.label:GetFont()
-    button.label:SetFont(font, Booty.UI.ComponentsAPI.HeadingSizes[headingLevel or 2] + Booty.UI.ComponentsAPI.GetTextSizeDelta(parent), flags)
-    if Booty.UI.ComponentsAPI.SetHeadingIcon then Booty.UI.ComponentsAPI.SetHeadingIcon(button.label, iconKey or "list") end
+    button.label:SetFont(font, Booty.UI.Internal.HeadingSizes[headingLevel or 2] + Booty.UI.Internal.GetTextSizeDelta(parent), flags)
+    if Booty.UI.Internal.SetHeadingIcon then Booty.UI.Internal.SetHeadingIcon(button.label, iconKey or "list") end
     button.bootySectionInset = inset or 0
     button:ClearAllPoints(); button:SetPoint("TOPLEFT", parent, "TOPLEFT", button.bootySectionInset, y); button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, y)
     button:RefreshRule()
@@ -132,14 +132,14 @@ function Settings.CreateSectionAccordion(parent, text, y, inset, headingLevel, i
 end
 
 function Settings.CreateCheckbox(parent, x, y, text, key, onChanged, binding)
-    local button = Booty.UI.ComponentsAPI.CreateCheckButton(nil, parent, "UICheckButtonTemplate")
+    local button = Booty.UI.Internal.CreateCheckButton(nil, parent, "UICheckButtonTemplate")
     button:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    local size = math.max(16, 22 + 2 * Booty.UI.ComponentsAPI.GetTextSizeDelta(parent))
+    local size = math.max(16, 22 + 2 * Booty.UI.Internal.GetTextSizeDelta(parent))
     button:SetWidth(size)
     button:SetHeight(size)
     button.settingKey = key
     button.onChanged = onChanged
-    button.label = Booty.UI.ComponentsAPI.CreateComponentLabel(button, "", "white")
+    button.label = Booty.UI.Internal.CreateComponentLabel(button, "", "white")
     button.label:SetPoint("LEFT", button, "RIGHT", 2, 0)
     button.label:SetJustifyH("LEFT"); button.label:SetText(text)
     button.SaveSetting = function(owner)
@@ -156,7 +156,7 @@ function Settings.CreateCheckbox(parent, x, y, text, key, onChanged, binding)
         this:SetChecked(value and 1 or nil)
     end)
     button:SetScript("OnClick", function() this:SaveSetting() end)
-    button.labelHit = Booty.UI.ComponentsAPI.CreateControl(nil, button)
+    button.labelHit = Booty.UI.Internal.CreateControl(nil, button)
     button.labelHit:SetPoint("LEFT", button, "RIGHT", 1, 0)
     button.labelHit:SetWidth(math.max(18, button.label:GetStringWidth() + 5))
     button.labelHit:SetHeight(size)
@@ -172,7 +172,7 @@ end
 
 function Settings.SetCheckboxEnabled(check, enabled)
     if enabled then check:Enable(); check.labelHit:Enable() else check:Disable(); check.labelHit:Disable() end
-    check.label:SetTextColor(unpack(enabled and Booty.UI.ComponentsAPI.TextColors.white or Booty.UI.ComponentsAPI.TextColors.gray))
+    check.label:SetTextColor(unpack(enabled and Booty.UI.Internal.TextColors.white or Booty.UI.Internal.TextColors.gray))
 end
 
 function Settings.CreateSlider(parent, name, x, y, label, key, minimum, maximum, onChanged, binding)
@@ -182,7 +182,7 @@ function Settings.CreateSlider(parent, name, x, y, label, key, minimum, maximum,
     slider:SetHeight(16)
     slider:SetMinMaxValues(minimum, maximum)
     slider:SetValueStep(1)
-    local delta = math.min(0, Booty.UI.ComponentsAPI.GetTextSizeDelta(parent) + 1)
+    local delta = math.min(0, Booty.UI.Internal.GetTextSizeDelta(parent) + 1)
     local _, suffix
     for _, suffix in ipairs({"Low", "High", "Text"}) do
         local text = getglobal(name .. suffix)
@@ -239,7 +239,7 @@ function Settings.SetSliderEnabled(slider, enabled)
 end
 
 function Settings.CreateColor(parent, x, y, label, key, onChanged, binding)
-    local button = Booty.UI.ComponentsAPI.CreateControl(nil, parent)
+    local button = Booty.UI.Internal.CreateControl(nil, parent)
     button:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     button:SetWidth(176)
     button:SetHeight(20)
@@ -255,7 +255,7 @@ function Settings.CreateColor(parent, x, y, label, key, onChanged, binding)
     button.swatch = button.swatchBorder:CreateTexture(nil, "ARTWORK")
     button.swatch:SetPoint("TOPLEFT", button.swatchBorder, "TOPLEFT", 3, -3)
     button.swatch:SetPoint("BOTTOMRIGHT", button.swatchBorder, "BOTTOMRIGHT", -3, 3)
-    button.label = Booty.UI.ComponentsAPI.CreateComponentLabel(button, "", "white")
+    button.label = Booty.UI.Internal.CreateComponentLabel(button, "", "white")
     button.label:SetPoint("LEFT", button.swatchBorder, "RIGHT", 6, 0)
     button.label:SetJustifyH("LEFT")
     button.label:SetText(label)
@@ -355,13 +355,13 @@ function Settings.CreateColor(parent, x, y, label, key, onChanged, binding)
 end
 
 function Settings.CreateSavedCheckbox(parent, name, x, y, text, settingKey, tooltipTitle, tooltipText, onChanged, binding)
-    local check = Booty.UI.ComponentsAPI.CreateCheckButton(name, parent, "UICheckButtonTemplate")
+    local check = Booty.UI.Internal.CreateCheckButton(name, parent, "UICheckButtonTemplate")
     check:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    local size = math.max(16, 24 + 2 * Booty.UI.ComponentsAPI.GetTextSizeDelta(parent))
+    local size = math.max(16, 24 + 2 * Booty.UI.Internal.GetTextSizeDelta(parent))
     check:SetWidth(size)
     check:SetHeight(size)
     check.settingKey = settingKey
-    check.label = Booty.UI.ComponentsAPI.CreateComponentLabel(check, "", "white")
+    check.label = Booty.UI.Internal.CreateComponentLabel(check, "", "white")
     check.label:SetPoint("LEFT", check, "RIGHT", 4, 0)
     check.label:SetJustifyH("LEFT"); check.label:SetText(text)
     check:SetScript("OnShow", function()
@@ -378,7 +378,7 @@ function Settings.CreateSavedCheckbox(parent, name, x, y, text, settingKey, tool
         if onChanged then onChanged(owner.settingKey) end
     end
     check:SetScript("OnClick", function() this:SaveSetting() end)
-    check.labelHit = Booty.UI.ComponentsAPI.CreateControl(nil, check)
+    check.labelHit = Booty.UI.Internal.CreateControl(nil, check)
     check.labelHit:SetPoint("LEFT", check, "RIGHT", 2, 0)
     check.labelHit:SetWidth(math.max(18, check.label:GetStringWidth() + 8))
     check.labelHit:SetHeight(size)
@@ -389,21 +389,21 @@ function Settings.CreateSavedCheckbox(parent, name, x, y, text, settingKey, tool
         owner:SaveSetting()
     end)
     if tooltipTitle then
-        Booty.UI.ComponentsAPI.AttachTooltip(check, tooltipTitle, tooltipText)
-        Booty.UI.ComponentsAPI.AttachTooltip(check.labelHit, tooltipTitle, tooltipText)
+        Booty.UI.Internal.AttachTooltip(check, tooltipTitle, tooltipText)
+        Booty.UI.Internal.AttachTooltip(check.labelHit, tooltipTitle, tooltipText)
     end
     return check
 end
 
 function Settings.CreatePercentageField(parent, name, labelText, x, y, settingKey, fallback, binding)
-    local labelOwner = Booty.UI.ComponentsAPI.CreateContainer(nil, parent)
+    local labelOwner = Booty.UI.Internal.CreateContainer(nil, parent)
     labelOwner:SetAllPoints(parent); labelOwner:SetFrameLevel(parent:GetFrameLevel() + 2)
-    local label = Booty.UI.ComponentsAPI.CreateComponentLabel(labelOwner, name .. "Label", "white")
+    local label = Booty.UI.Internal.CreateComponentLabel(labelOwner, name .. "Label", "white")
     label:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     label:SetText(labelText)
     label:SetTextColor(1, 1, 1, 1); label:SetAlpha(1)
-    local field = Booty.UI.ComponentsAPI.CreateEditField(name, parent, "InputBoxTemplate")
-    Booty.UI.ComponentsAPI.ApplyTextSizeDelta(field, parent)
+    local field = Booty.UI.Internal.CreateEditField(name, parent, "InputBoxTemplate")
+    Booty.UI.Internal.ApplyTextSizeDelta(field, parent)
     field:SetWidth(34)
     field:SetHeight(18)
     field:SetPoint("LEFT", label, "RIGHT", 8, 0)
@@ -460,7 +460,7 @@ local function WriteSavedText(field, binding)
 end
 
 function Settings.CreateSavedTextField(parent, settingKey, binding)
-    local field = Booty.UI.ComponentsAPI.CreateFramedEditBox(parent, nil, 300)
+    local field = Booty.UI.Internal.CreateFramedEditBox(parent, nil, 300)
     field.settingKey = settingKey; field:SetMaxLetters(512)
     field.CommitValue = function(self)
         if not self.bootyEditing or self.bootyCommitting then return end
@@ -501,7 +501,7 @@ local function MeasureSettingsWidth(width, page)
 end
 
 local function UpdateSettingsScroll(viewport, page, pageHeight)
-    local UI = Booty.UI.ComponentsAPI
+    local UI = Booty.UI.Internal
     local fullWidth, height = UI.GetFrameSpan(viewport)
     local anchor = viewport.bootyScrollAnchor
     if viewport.bootyWidthOwner and viewport.bootyWidthInset then
@@ -620,13 +620,13 @@ function Settings.LayoutGrid(parent, items, x, y, available, step, sliders)
             item:ClearAllPoints(); item:SetPoint("TOPLEFT", parent, "TOPLEFT", x + offsetX, y - used)
             local label = sliders and getglobal(item:GetName() .. "Text") or item.label
             local labelWidth = math.max(1, widths[col] - (sliders and 0 or (item.swatchBorder and 26 or item:GetWidth() + 4)))
-            if label then label:SetWidth(labelWidth); label:SetJustifyH("LEFT"); rowHeight = math.max(rowHeight, Booty.UI.ComponentsAPI.MeasureTextHeight(label, labelWidth) + (sliders and 32 or 8)) end
+            if label then label:SetWidth(labelWidth); label:SetJustifyH("LEFT"); rowHeight = math.max(rowHeight, Booty.UI.Internal.MeasureTextHeight(label, labelWidth) + (sliders and 32 or 8)) end
             if sliders or item.swatchBorder then item:SetWidth(widths[col]) end
             if label and not sliders then
                 label:ClearAllPoints(); label:SetPoint("TOPLEFT", item, "TOPLEFT", item.swatchBorder and 26 or item:GetWidth() + 4, -3)
             end
             if item.labelHit then
-                item.labelHit:SetWidth(labelWidth); item.labelHit:SetHeight(math.max(item:GetHeight(), Booty.UI.ComponentsAPI.MeasureTextHeight(label, labelWidth) + 6))
+                item.labelHit:SetWidth(labelWidth); item.labelHit:SetHeight(math.max(item:GetHeight(), Booty.UI.Internal.MeasureTextHeight(label, labelWidth) + 6))
                 item.labelHit:ClearAllPoints(); item.labelHit:SetPoint("TOPLEFT", item, "TOPRIGHT", 2, 0)
             end
         end

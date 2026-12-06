@@ -1,4 +1,5 @@
-local UI = BootyLib.UI.ComponentsAPI
+local UI = BootyLib.UI.Internal
+local Public = BootyLib.UI.ComponentsAPI
 local serial = 0
 local DEPTH_LIMIT, ROW_HEIGHT, GAP = 4, 20, 2
 local BRANCH_GAP = 1
@@ -27,7 +28,7 @@ function UI.CreateCascadingMenu(onChoose, options)
         if self.closing then return end
         self.closing = true; ClearAfter(0)
         if self.panels[1] then self.panels[1].dismiss:Hide() end
-        if UI.openDropdownPanel == self.panels[1] then UI.openDropdownPanel = nil end
+        if Public.openDropdownPanel == self.panels[1] then Public.openDropdownPanel = nil end
         self.anchor = nil; self.closing = false
     end
     local function Click()
@@ -223,7 +224,7 @@ function UI.CreateCascadingMenu(onChoose, options)
         panel:SetWidth(width); panel:SetHeight(height)
         panel.host:ClearAllPoints(); panel.host:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -4)
         panel.host:SetWidth(width - 8); panel.host:SetHeight(height - 8)
-        UI.LayoutResponsiveCanvas(panel.canvas, LayoutRows, panel, width - 8, height - 8)
+        Public.LayoutResponsiveCanvas(panel.canvas, LayoutRows, panel, width - 8, height - 8)
         LayoutArt(panel, width, height)
     end
     function menu:RefreshVisible()
@@ -276,7 +277,7 @@ function UI.CreateCascadingMenu(onChoose, options)
     function menu:IsOpen() return self.panels[1] and self.panels[1]:IsShown() or false end
     function menu:Open(anchor, entries)
         self:Close()
-        if UI.openDropdownPanel then UI.openDropdownPanel:Hide() end
+        if Public.openDropdownPanel then Public.openDropdownPanel:Hide() end
         self.anchor = anchor
         local anchorLevel = anchor and anchor.GetFrameLevel and tonumber(anchor:GetFrameLevel()) or 0
         self.baseLevel = math.max(201, anchorLevel + 2)
@@ -286,7 +287,7 @@ function UI.CreateCascadingMenu(onChoose, options)
         self:ShowPanel(1, entries, x / scale + 8, y / scale)
         local root = self.panels[1]
         root.toggle = anchor
-        UI.openDropdownPanel = root; root.dismiss:Show()
+        Public.openDropdownPanel = root; root.dismiss:Show()
     end
     return menu
 end
