@@ -472,17 +472,41 @@ function UI.CreateConfirmation(name, options)
     return frame
 end
 
-function UI.AttachTooltip(frame, title, description, highlight)
+local function ShowTooltipText(title, description)
+    GameTooltip:AddLine(type(title) == "function" and title() or title, 1, 0.82, 0)
+    GameTooltip:AddLine(type(description) == "function" and description() or description, 1, 1, 1, 1)
+    GameTooltip:Show()
+end
+
+local function OwnsTooltip(frame)
+    return GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(frame)
+end
+
+function UI.AttachTooltip(frame, title, description, highlight, live)
     local onEnter, onLeave = frame:GetScript("OnEnter"), frame:GetScript("OnLeave")
     frame:SetScript("OnEnter", function()
         if onEnter then onEnter() end
         if highlight then this:LockHighlight() end
         UI.AnchorTooltipRightOfCursor(this)
-        GameTooltip:AddLine(type(title) == "function" and title() or title, 1, 0.82, 0)
-        GameTooltip:AddLine(type(description) == "function" and description() or description, 1, 1, 1, 1)
-        GameTooltip:Show()
+        ShowTooltipText(title, description)
     end)
-    frame:SetScript("OnLeave", function() if onLeave then onLeave() end; if highlight then this:UnlockHighlight() end; GameTooltip:Hide() end)
+    frame:SetScript("OnLeave", function()
+        if onLeave then onLeave() end
+        if highlight then this:UnlockHighlight() end
+        if not live or OwnsTooltip(this) then GameTooltip:Hide() end
+    end)
+    if live then
+        local onHide = frame:GetScript("OnHide")
+        frame:SetScript("OnHide", function()
+            if onHide then onHide() end
+            if OwnsTooltip(this) then GameTooltip:Hide() end
+        end)
+        frame.RefreshTooltip = function(self)
+            if not self:IsVisible() or not OwnsTooltip(self) or not GameTooltip:IsVisible() then return end
+            GameTooltip:ClearLines()
+            ShowTooltipText(title, description)
+        end
+    end
     return frame
 end
 
@@ -772,10 +796,10 @@ function UI.CreateReadOnlyDialog(name, titleText, width, height, backgroundColor
     return frame
 end
 
-function UI.AttachLabelTooltip(parent, label, title, description)
+function UI.AttachLabelTooltip(parent, label, title, description, options)
     local hit = UI.CreateControl(nil, parent)
     hit:SetAllPoints(label)
-    UI.AttachTooltip(hit, title, description)
+    UI.AttachTooltip(hit, title, description, nil, options and options.live)
     return hit
 end
 

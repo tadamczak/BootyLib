@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1-dev.4 — 2026-12-07
+
+- Allow opt-in live updates for an open tooltip without resetting its anchor.
+
 ## 1.0.1-dev.3 — 2026-12-06
 
 - Keep shared progress fills inside the existing border while preserving readable labels.
