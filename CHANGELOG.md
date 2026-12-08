@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1-dev.8 — 2026-12-08
+
+- Align standard window resize marks with the bottom-right corner.
+- Preserve the original hyperlink on item controls that provide it.
+
 ## 1.0.1-dev.7 — 2026-12-08
 
 - Share focused item link input across addon windows.

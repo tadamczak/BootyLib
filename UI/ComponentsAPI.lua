@@ -124,6 +124,7 @@ Public.FilterPanel.SetCaption = Internal.FilterPanel.SetCaption
 Public.FitButtonLabel = Internal.FitButtonLabel
 Public.GetFrameSpan = Internal.GetFrameSpan
 Public.GetItemLabel = Internal.GetItemLabel
+Public.GetItemLinkParts = Internal.GetItemLinkParts
 Public.GetProductIcon = Internal.GetProductIcon
 Public.GetSkin = Internal.GetSkin
 Public.GetSkinChoices = Internal.GetSkinChoices

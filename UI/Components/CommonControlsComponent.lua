@@ -5,8 +5,10 @@ UI.MinimizedWindowHeight = 30
 
 function UI.CreateResizeGrip(parent, size, inset, classicSize, levelOffset)
     size = size or 18
-    inset = inset or 7
-    classicSize = classicSize or 13
+    inset = inset or 0
+    classicSize = math.min(size, classicSize or 9)
+    local artworkArea = math.min(size, 12)
+    local classicInset = math.max(0, (artworkArea - classicSize) / 2)
     local grip = UI.CreateControl(nil, parent)
     grip:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -inset, inset)
     grip:SetWidth(size); grip:SetHeight(size)
@@ -17,11 +19,13 @@ function UI.CreateResizeGrip(parent, size, inset, classicSize, levelOffset)
         if UI.IsClassicSkin() then
             grip.texture:SetTexture(UI.ClassicAsset("Icons\\resize.tga"))
             grip.texture:SetVertexColor(1, 0.78, 0.24)
-            grip.texture:SetPoint("CENTER", grip, "CENTER", 0, 0)
+            grip.texture:SetPoint("BOTTOMRIGHT", grip, "BOTTOMRIGHT", -classicInset, classicInset)
             grip.texture:SetWidth(classicSize); grip.texture:SetHeight(classicSize)
         else
             grip.texture:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-            grip.texture:SetVertexColor(1, 1, 1); grip.texture:SetAllPoints(grip)
+            grip.texture:SetVertexColor(1, 1, 1)
+            grip.texture:SetPoint("BOTTOMRIGHT", grip, "BOTTOMRIGHT", 0, 0)
+            grip.texture:SetWidth(artworkArea); grip.texture:SetHeight(artworkArea)
         end
     end
     UI.RegisterSkinCallback(ApplySkin)
@@ -70,10 +74,20 @@ local itemQualityHex = {
     [4] = "ffa335ee", [5] = "ffff8000",
 }
 
-function UI.GetItemLabel(itemId)
+function UI.GetItemLabel(itemId, displayName)
     local itemName, _, itemQuality = GetItemInfo(itemId)
+    itemName = displayName or itemName
     if not itemName then return "|cffffffff[Item " .. itemId .. "]|r" end
     return "|c" .. (itemQualityHex[tonumber(itemQuality) or 1] or "ffffffff") .. "[" .. itemName .. "]|r"
+end
+
+function UI.GetItemLinkParts(link)
+    if type(link) ~= "string" then return end
+    local _, _, color, payload, itemId, name = string.find(link, "^|c(%x%x%x%x%x%x%x%x)|H(item:(%d+)[:%d%-]*)|h%[([^|%]]+)%]|h|r$")
+    if not payload then
+        _, _, payload, itemId, name = string.find(link, "^|H(item:(%d+)[:%d%-]*)|h%[([^|%]]+)%]|h$")
+    end
+    return tonumber(itemId), payload, name, color
 end
 
 function UI.AnchorTooltip(owner)
@@ -122,8 +136,10 @@ end
 
 function UI.ShowItemTooltip(owner, target)
     if not owner or not owner.itemId then return end
+    local itemId, payload = UI.GetItemLinkParts(owner.itemLink)
     UI.AnchorItemTooltip(target or owner)
-    GameTooltip:SetHyperlink("item:" .. owner.itemId .. ":0:0:0"); GameTooltip:Show(); UI.PositionItemTooltip()
+    GameTooltip:SetHyperlink(itemId and itemId == tonumber(owner.itemId) and payload or "item:" .. owner.itemId .. ":0:0:0")
+    GameTooltip:Show(); UI.PositionItemTooltip()
     local texture = UI.ItemIcon(owner.itemId)
     if owner.iconRegion and texture then owner.iconRegion:SetTexture(texture) end
     if owner.label then owner.label:SetText((owner.labelPrefix or "") .. UI.GetItemLabel(owner.itemId) .. (owner.labelSuffix or "")) end
@@ -142,7 +158,7 @@ function UI.CreateItemNameTarget(row, label, onEnter, onClick)
     end)
     target:SetScript("OnLeave", function() HideOwnedItemTooltip(target) end)
     target:SetScript("OnHide", function() HideOwnedItemTooltip(target) end)
-    if onClick then target:SetScript("OnClick", function() onClick(row) end) end
+    if onClick then target:SetScript("OnClick", function() onClick(row, target) end) end
     function target:Fit(reference, availableWidth)
         if self.reference ~= reference then HideOwnedItemTooltip(self) end
         self.reference, self.availableWidth = reference, availableWidth
@@ -217,20 +233,25 @@ function UI.AttachItemLinkInput(owner, field, acceptsLink)
     end)
 end
 
-function UI.HandleItemClick(owner)
+function UI.HandleItemClick(owner, target)
     if not owner or not owner.itemId then return false end
-    local itemName, _, itemQuality = GetItemInfo(owner.itemId)
-    itemName = itemName or owner.itemName
-    if not itemName then
-        UI.ShowItemTooltip(owner)
-        itemName, _, itemQuality = GetItemInfo(owner.itemId)
-    end
     local itemLink
-    if itemName then
-        local _, _, _, qualityColor = GetItemQualityColor(tonumber(itemQuality) or 1)
-        local colorCode = qualityColor or "|cffffffff"
-        if string.sub(colorCode, 1, 2) ~= "|c" then colorCode = "|cffffffff" end
-        itemLink = "\124" .. string.sub(colorCode, 2) .. "\124Hitem:" .. owner.itemId .. ":0:0:0\124h[" .. itemName .. "]\124h\124r"
+    local linkId = UI.GetItemLinkParts(owner.itemLink)
+    if linkId and linkId == tonumber(owner.itemId) then
+        itemLink = owner.itemLink
+    else
+        local itemName, _, itemQuality = GetItemInfo(owner.itemId)
+        itemName = itemName or owner.itemName
+        if not itemName then
+            UI.ShowItemTooltip(owner, target)
+            itemName, _, itemQuality = GetItemInfo(owner.itemId)
+        end
+        if itemName then
+            local _, _, _, qualityColor = GetItemQualityColor(tonumber(itemQuality) or 1)
+            local colorCode = qualityColor or "|cffffffff"
+            if string.sub(colorCode, 1, 2) ~= "|c" then colorCode = "|cffffffff" end
+            itemLink = "\124" .. string.sub(colorCode, 2) .. "\124Hitem:" .. owner.itemId .. ":0:0:0\124h[" .. itemName .. "]\124h\124r"
+        end
     end
     if type(IsShiftKeyDown) == "function" and IsShiftKeyDown() then
         if not itemLink then return true end
@@ -245,7 +266,7 @@ function UI.HandleItemClick(owner)
         if not itemLink then return true end
         DressUpItemLink(itemLink); return true
     end
-    UI.ShowItemTooltip(owner)
+    UI.ShowItemTooltip(owner, target)
     return true
 end
 
@@ -726,7 +747,7 @@ function UI.CreateItemListDialog(name,options)
     end
     frame:SetScript("OnSizeChanged", function() if this:IsShown() and not this.restoringSize then this:Refresh();this:SaveSize() end end)
     frame:SetScript("OnHide",function() frame:SaveSize() end)
-    frame.grip = UI.CreateControl(nil, frame); frame.grip:SetWidth(12); frame.grip:SetHeight(12); frame.grip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    frame.grip = UI.CreateResizeGrip(frame, 12)
 
     frame.grip:SetScript("OnMouseDown", function() frame:StartSizing("BOTTOMRIGHT") end); frame.grip:SetScript("OnMouseUp", function() frame:StopMovingOrSizing(); frame:Refresh();frame:SaveSize() end)
     frame.close:SetScript("OnClick", function() frame:Hide() end); frame.ok:SetScript("OnClick", function() frame:Hide() end)

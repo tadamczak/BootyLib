@@ -189,7 +189,7 @@ function Dashboard.ApplyChrome(view, get)
     SetChromeVisible(view.versionText, footer)
     SetChromeVisible(view.resizeGrip.texture, footer)
     view.resizeGrip:ClearAllPoints()
-    view.resizeGrip:SetPoint("BOTTOMRIGHT", view.tabsProtruding and view.tabBody or view.frame, "BOTTOMRIGHT", footer and -7 or 0, footer and 7 or 0)
+    view.resizeGrip:SetPoint("BOTTOMRIGHT", view.tabsProtruding and view.tabBody or view.frame, "BOTTOMRIGHT", 0, 0)
 end
 
 function Dashboard.CreateWindow(version, options)
