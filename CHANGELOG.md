@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1-dev.7 — 2026-12-08
+
+- Share focused item link input across addon windows.
+- Add the project pause icon and let editors reserve footer space for status messages.
+
 ## 1.0.1-dev.6 — 2026-12-08
 
 - Position shared item tooltips to clear the cursor near screen edges.

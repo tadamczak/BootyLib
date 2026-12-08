@@ -6,6 +6,7 @@ Shared library for **Booty addons** on **WoW 1.12**.
 
 - Provides shared windows, controls, artwork, settings and profiles.
 - Shared item hovers position the tooltip above and beside the pointer, with room for equipment comparison while holding Shift.
+- Shift-click an item to fill a supported item field in focus.
 - Required by BootyRaider and other Booty addons; one copy serves them all.
 - ClassicAPI and SuperWoW are optional.
 - Runs in the background, with no separate window or minimap button.

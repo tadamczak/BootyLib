@@ -29,6 +29,7 @@ Public.ArtBar.Create = Internal.ArtBar.Create
 Public.ArtBar.SetValue = Internal.ArtBar.SetValue
 
 Public.AttachGoldHoverBorder = Internal.AttachGoldHoverBorder
+Public.AttachItemLinkInput = Internal.AttachItemLinkInput
 Public.AttachLabelTooltip = Internal.AttachLabelTooltip
 Public.AttachPlaceholder = Internal.AttachPlaceholder
 Public.AttachSubtleRowHover = Internal.AttachSubtleRowHover

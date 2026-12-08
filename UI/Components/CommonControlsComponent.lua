@@ -157,6 +157,66 @@ function UI.CreateItemNameTarget(row, label, onEnter, onClick)
     return target
 end
 
+local focusedItemInput
+
+local function InsertFocusedItemLink(link)
+    local binding = focusedItemInput
+    if binding and binding.field:IsVisible() and type(link) == "string"
+        and string.find(link, "|Hitem:", 1, true) and binding.acceptsLink(link) then
+        binding.field:SetText(link)
+        return true
+    end
+end
+
+local function ReleaseItemInput(binding)
+    if focusedItemInput ~= binding then return end
+    focusedItemInput = nil
+    if ChatEdit_InsertLink == binding.chatHook then ChatEdit_InsertLink = binding.chatOriginal end
+    if ContainerFrameItemButton_OnClick == binding.bagHook then ContainerFrameItemButton_OnClick = binding.bagOriginal end
+end
+
+function UI.AttachItemLinkInput(owner, field, acceptsLink)
+    local binding
+    local focusGained = field:GetScript("OnEditFocusGained")
+    local focusLost = field:GetScript("OnEditFocusLost")
+    local hide = owner:GetScript("OnHide")
+    field:SetScript("OnEditFocusGained", function()
+        if focusGained then focusGained() end
+        if focusedItemInput then ReleaseItemInput(focusedItemInput) end
+        binding = {field=field, acceptsLink=acceptsLink, chatOriginal=ChatEdit_InsertLink,
+            bagOriginal=ContainerFrameItemButton_OnClick}
+        local current = binding
+        focusedItemInput = current
+        if type(current.chatOriginal) == "function" then
+            current.chatHook = function(link)
+                if focusedItemInput == current and InsertFocusedItemLink(link) then return true end
+                return current.chatOriginal(link)
+            end
+            ChatEdit_InsertLink = current.chatHook
+        end
+        if type(current.bagOriginal) == "function" then
+            current.bagHook = function(button, ignoreModifiers)
+                if focusedItemInput == current and button == "LeftButton" and not ignoreModifiers
+                    and IsShiftKeyDown() and not IsControlKeyDown() and this and this.GetID and this:GetParent()
+                    and InsertFocusedItemLink(GetContainerItemLink(this:GetParent():GetID(), this:GetID())) then return end
+                return current.bagOriginal(button, ignoreModifiers)
+            end
+            ContainerFrameItemButton_OnClick = current.bagHook
+        end
+    end)
+    local function Release()
+        if binding then ReleaseItemInput(binding); binding = nil end
+    end
+    field:SetScript("OnEditFocusLost", function()
+        Release()
+        if focusLost then focusLost() end
+    end)
+    owner:SetScript("OnHide", function()
+        Release()
+        if hide then hide() end
+    end)
+end
+
 function UI.HandleItemClick(owner)
     if not owner or not owner.itemId then return false end
     local itemName, _, itemQuality = GetItemInfo(owner.itemId)
@@ -174,6 +234,7 @@ function UI.HandleItemClick(owner)
     end
     if type(IsShiftKeyDown) == "function" and IsShiftKeyDown() then
         if not itemLink then return true end
+        if InsertFocusedItemLink(itemLink) then return true end
         if WIM_EditBoxInFocus then WIM_EditBoxInFocus:Insert(itemLink)
         elseif MessageBox and MessageBox.isInputFocused and MessageBox.whisperInput then MessageBox.whisperInput:Insert(itemLink)
         elseif ChatFrameEditBox and ChatFrameEditBox.Insert then ChatFrameEditBox:Insert(itemLink)
@@ -769,7 +830,7 @@ function UI.CreateTextEditor(name, titleText, maxLetters, onSave)
         -- Resolve the existing anchored rectangle from its owner; child bounds
         -- may still reflect the previous size during first-open/text callbacks.
         local viewportWidth = math.max(40, frame:GetWidth() - 16 - 32 - 4)
-        local viewportHeight = math.max(1, frame:GetHeight() - (frame.bootyEditorTopInset or 42) - 52)
+        local viewportHeight = math.max(1, frame:GetHeight() - (frame.bootyEditorTopInset or 42) - (frame.bootyEditorBottomInset or 52))
         frame.edit:SetWidth(viewportWidth)
         frame.measure:SetWidth(math.max(20, viewportWidth - 12)); frame.measure:SetText(frame.edit:GetText() or "")
         local textHeight = UI.MeasureTextHeight(frame.measure, math.max(20, viewportWidth - 12))
