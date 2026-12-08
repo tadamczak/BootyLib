@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1-dev.6 — 2026-12-08
+
+- Position shared item tooltips to clear the cursor near screen edges.
+- Allow selection buttons to use the existing soft project border.
+
 ## 1.0.1-dev.5 — 2026-12-08
 
 - Keep shared item hover and Shift comparison tooltips apart.

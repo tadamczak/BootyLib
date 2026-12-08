@@ -89,20 +89,72 @@ end
 
 UI.AnchorTooltipRightOfCursor = UI.AnchorTooltip
 
+local function ItemTooltipViewport()
+    if type(GetCursorPosition) ~= "function" or not GameTooltip.GetWidth or not GameTooltip.GetHeight or not UIParent.GetWidth then return end
+    local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+    if width and height and width > 0 and height > 0 then return width, height end
+end
+
 function UI.AnchorItemTooltip(owner)
-    -- Comparison tooltips choose a side from the cursor. Keep the item tooltip
-    -- near that cursor so the comparison stays on screen beside its source.
     GameTooltip:ClearAllPoints()
-    GameTooltip:SetOwner(owner or UIParent, "ANCHOR_CURSOR")
+    GameTooltip:SetOwner(owner or UIParent, ItemTooltipViewport() and "ANCHOR_NONE" or "ANCHOR_CURSOR")
     GameTooltip.default = nil
 end
 
-function UI.ShowItemTooltip(owner)
+function UI.PositionItemTooltip()
+    local width, height = ItemTooltipViewport()
+    if not width then return end
+    local x, y = GetCursorPosition()
+    local scale = UIParent:GetEffectiveScale() or 1
+    local tooltipScale = GameTooltip.GetEffectiveScale and GameTooltip:GetEffectiveScale() or scale
+    local ratio = tooltipScale / scale
+    local tipWidth, tipHeight = GameTooltip:GetWidth() * ratio, GameTooltip:GetHeight() * ratio
+    local gap, inset = 14, 4
+    x, y = x / scale, y / scale
+    -- Clamp vertically without moving the tooltip into the horizontal cursor gap.
+    local left = x + gap
+    if left + tipWidth > width - inset then left = x - gap - tipWidth end
+    left = math.max(inset, math.min(left, width - tipWidth - inset))
+    local bottom = math.max(inset, math.min(y + gap, height - tipHeight - inset))
+    GameTooltip:ClearAllPoints()
+    GameTooltip:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left / ratio, bottom / ratio)
+end
+
+function UI.ShowItemTooltip(owner, target)
     if not owner or not owner.itemId then return end
-    UI.AnchorItemTooltip(owner); GameTooltip:SetHyperlink("item:" .. owner.itemId .. ":0:0:0"); GameTooltip:Show()
+    UI.AnchorItemTooltip(target or owner)
+    GameTooltip:SetHyperlink("item:" .. owner.itemId .. ":0:0:0"); GameTooltip:Show(); UI.PositionItemTooltip()
     local texture = UI.ItemIcon(owner.itemId)
     if owner.iconRegion and texture then owner.iconRegion:SetTexture(texture) end
     if owner.label then owner.label:SetText((owner.labelPrefix or "") .. UI.GetItemLabel(owner.itemId) .. (owner.labelSuffix or "")) end
+end
+
+local function HideOwnedItemTooltip(target)
+    if GameTooltip.IsOwned and GameTooltip:IsOwned(target) then GameTooltip:Hide() end
+end
+
+function UI.CreateItemNameTarget(row, label, onEnter, onClick)
+    local target = UI.CreateControl(nil, row)
+    target:SetPoint("LEFT", label, "LEFT", 0, 0)
+    target:SetScript("OnEnter", function()
+        onEnter(row, target)
+        target:Fit(target.reference, target.availableWidth)
+    end)
+    target:SetScript("OnLeave", function() HideOwnedItemTooltip(target) end)
+    target:SetScript("OnHide", function() HideOwnedItemTooltip(target) end)
+    if onClick then target:SetScript("OnClick", function() onClick(row) end) end
+    function target:Fit(reference, availableWidth)
+        if self.reference ~= reference then HideOwnedItemTooltip(self) end
+        self.reference, self.availableWidth = reference, availableWidth
+        if not reference then self:Hide(); return end
+        local width = math.ceil(label:GetStringWidth())
+        local height = math.ceil(label:GetStringHeight())
+        self:SetWidth(math.max(1, math.min(width, availableWidth or width)))
+        self:SetHeight(math.max(1, math.min(height, row:GetHeight())))
+        self:Show()
+    end
+    target:Hide()
+    return target
 end
 
 function UI.HandleItemClick(owner)
@@ -556,13 +608,15 @@ function UI.CreateItemListDialog(name,options)
         row.iconRegion = row:CreateTexture(nil, "ARTWORK"); row.iconRegion:SetPoint("LEFT", row, "LEFT", 1, 0); row.iconRegion:SetWidth(20); row.iconRegion:SetHeight(20)
         row.label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); row.label:SetPoint("LEFT", row.iconRegion, "RIGHT", 7, 0); row.label:SetPoint("RIGHT", row, "RIGHT", -2, 0); row.label:SetJustifyH("LEFT")
         local highlight = row:CreateTexture(nil, "HIGHLIGHT"); highlight:SetAllPoints(row); highlight:SetTexture(1, 0.72, 0.12, 0.14)
-        row:SetScript("OnEnter", function()
-            UI.ShowItemTooltip(this)
-            if this.contextHint and GameTooltip then
-                if not this.itemId then GameTooltip:SetOwner(this,"ANCHOR_RIGHT");GameTooltip:SetText(this.itemName or "Item") end
-                GameTooltip:AddLine(this.contextHint,1,0.82,0.28,true);GameTooltip:Show()
+        row.itemNameTarget = UI.CreateItemNameTarget(row, row.label, function(source, target)
+            UI.ShowItemTooltip(source, target)
+            if source.contextHint and GameTooltip then
+                if not source.itemId then GameTooltip:SetOwner(target,"ANCHOR_RIGHT");GameTooltip:SetText(source.itemName or "Item") end
+                GameTooltip:AddLine(source.contextHint,1,0.82,0.28,true);GameTooltip:Show()
+                if source.itemId then UI.PositionItemTooltip() end
             end
-        end); row:SetScript("OnLeave", function() GameTooltip:Hide() end); row:SetScript("OnClick", function() UI.HandleItemClick(this) end)
+        end, UI.HandleItemClick)
+        row:SetScript("OnClick", function() UI.HandleItemClick(this) end)
         row:Hide(); frame.rows[index] = row
     end
     UI.Window.StyleProjectDialog(frame)
@@ -598,8 +652,9 @@ function UI.CreateItemListDialog(name,options)
                     local texture = UI.ItemIcon(item.itemId)
                     if texture then row.iconRegion:SetTexture(texture) else row.iconRegion:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark") end
                 end
+                row.itemNameTarget:Fit((row.itemId or row.contextHint) and item, width-x-29)
                 row:Show()
-            else row.itemId = nil; row.iconRegion:Hide(); row:Hide() end
+            else row.itemNameTarget:Fit(nil); row.itemId = nil; row.iconRegion:Hide(); row:Hide() end
         end
         self.refreshing=false
     end

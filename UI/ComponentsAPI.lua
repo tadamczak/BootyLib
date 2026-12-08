@@ -8,6 +8,7 @@ Public.openDropdownPanel = nil
 
 Public.AddToolbarBackground = Internal.AddToolbarBackground
 Public.AnchorItemTooltip = Internal.AnchorItemTooltip
+Public.PositionItemTooltip = Internal.PositionItemTooltip
 Public.AnchorTooltip = Internal.AnchorTooltip
 Public.AnchorTooltipRightOfCursor = Internal.AnchorTooltipRightOfCursor
 Public.ApplyButtonCaptionBaseline = Internal.ApplyButtonCaptionBaseline
@@ -58,6 +59,7 @@ Public.CreateFramedEditBox = Internal.CreateFramedEditBox
 Public.CreateGoldToolbarButton = Internal.CreateGoldToolbarButton
 Public.CreateHeading = Internal.CreateHeading
 Public.CreateIconButton = Internal.CreateIconButton
+Public.CreateItemNameTarget = Internal.CreateItemNameTarget
 Public.CreateItemListDialog = Internal.CreateItemListDialog
 Public.CreateLabel = Internal.CreateLabel
 Public.CreateMenuItem = Internal.CreateMenuItem

@@ -432,6 +432,9 @@ function UI.IsRoundedTextureShown(primary)
     if set and set.pooled then return set.visible==true end
     return primary:IsShown()
 end
+local projectTooltipBorder = "Interface\\AddOns\\BootyLib\\Assets\\ProjectTooltipBorder"
+local nativeTooltipBorder = "Interface\\Tooltips\\UI-Tooltip-Border"
+
 function UI.SetProjectButtonOutline(button, visible, size, color, topInset, minimumLevel, radius, extent, softEdges)
     visible=visible~=nil and visible~=false and visible~=0
     if not button.bootyProjectOutline then
@@ -507,7 +510,7 @@ function UI.SetProjectButtonOutline(button, visible, size, color, topInset, mini
         border.bootyRoundedOutlineActive = nil; border:SetAlpha(1)
     end
     local edgeSize = math.max(1, math.min(6, tonumber(size) or 2)) * 4
-    local edgeFile = softEdges == true and "Interface\\AddOns\\BootyLib\\Assets\\ProjectTooltipBorder" or "Interface\\Tooltips\\UI-Tooltip-Border"
+    local edgeFile = softEdges == true and projectTooltipBorder or nativeTooltipBorder
     if radius == nil and (border.bootyEdgeSize ~= edgeSize or border.bootyOutlineEdgeFile ~= edgeFile) then
         local backdrop = border:GetBackdrop(); backdrop.edgeSize = edgeSize; backdrop.edgeFile = edgeFile
         border:SetBackdrop(backdrop); border:SetBackdropColor(0, 0, 0, 0)
@@ -593,7 +596,8 @@ local function ApplyButtonArtwork(button, entry)
 end
 
 function UI.ApplyDropdownChoiceSurface(button)
-    button:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 8, insets = { left = 1, right = 1, top = 1, bottom = 1 } })
+    local edgeFile = button.bootyChoiceSoftEdges and projectTooltipBorder or nativeTooltipBorder
+    button:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = edgeFile, edgeSize = 8, insets = { left = 1, right = 1, top = 1, bottom = 1 } })
     button:SetBackdropColor(0.08, 0.08, 0.08, 0.95)
     if button.bootyClassicSelected then button:SetBackdropBorderColor(1, 0.78, 0.2, 1)
     else button:SetBackdropBorderColor(0.35, 0.35, 0.35, 1) end

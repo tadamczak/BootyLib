@@ -38,9 +38,10 @@ function UI.CreateButton(parent, name, text, width, height)
     return UI.StyleButton(button, text)
 end
 
-function UI.CreateSelectionButton(parent, name, text, width, height)
+function UI.CreateSelectionButton(parent, name, text, width, height, softEdges)
     local button = CreateFrame("Button", name, parent)
     button.bootyClassicKeepNormalSurface = true
+    if softEdges then button.bootyChoiceSoftEdges = true end
     button:SetWidth(width or 120); button:SetHeight(height or UI.Theme.sizes.buttonHeight)
     UI.StyleButton(button, text)
     UI.AttachGoldHoverBorder(button, 0.35, 0.35, 0.35, 1)
