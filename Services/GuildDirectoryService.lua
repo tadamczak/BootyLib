@@ -11,6 +11,7 @@ local native = {
     getRealmName = function() return type(GetRealmName) == "function" and GetRealmName() or "UnknownRealm" end,
     getNumGuildMembers = function() return type(GetNumGuildMembers) == "function" and GetNumGuildMembers(true) or 0 end,
     getGuildRosterInfo = function(index) if type(GetGuildRosterInfo) == "function" then return GetGuildRosterInfo(index) end end,
+    getGuildRosterLastOnline = function(index) if type(GetGuildRosterLastOnline) == "function" then return GetGuildRosterLastOnline(index) end end,
     requestRoster = function() if type(GuildRoster) == "function" then GuildRoster(); return true end return false end,
     now = function() return type(time) == "function" and time() or 0 end,
 }
@@ -67,7 +68,9 @@ function Directory.Publish(value)
     return true
 end
 
-function Directory.Request()
+function Directory.Request(force)
+    -- Explicit refresh/retry discards the old capture for all consumers.
+    if force then Directory.Invalidate() end
     if requestedGeneration == generation then return true, "already-requested" end
     if not Identity() or not api.requestRoster then return false, "not-in-guild" end
     local ok = api.requestRoster()
@@ -91,23 +94,42 @@ function Directory.Begin()
 end
 
 local function ReadMember(index, target)
-    local name, rank, rankIndex, level, class, zone, publicNote, officerNote, online = api.getGuildRosterInfo(index)
+    local name, rank, rankIndex, level, class, zone, publicNote, officerNote, online, status = api.getGuildRosterInfo(index)
     if type(name) ~= "string" or name == "" then return false end
     target.name, target.rank, target.rankIndex = name, rank or "", rankIndex
     target.level, target.class, target.zone = level or 0, class or "", zone or ""
     target.publicNote, target.officerNote = publicNote or "", officerNote or ""
     target.online = online ~= nil and online ~= false and online ~= 0
+    target.status = status
+    local years, months, days, hours
+    if not target.online and api.getGuildRosterLastOnline then years, months, days, hours = api.getGuildRosterLastOnline(index) end
+    target.lastOnlineYears, target.lastOnlineMonths = tonumber(years) or 0, tonumber(months) or 0
+    target.lastOnlineDays, target.lastOnlineHours = tonumber(days) or 0, tonumber(hours) or 0
     return true
+end
+
+function Directory.GetMemberCount()
+    return tonumber(api.getNumGuildMembers and api.getNumGuildMembers()) or 0
+end
+
+-- Mutations require the current client index and rank, never a cached index.
+-- Permission decisions and the write itself remain with the consuming addon.
+function Directory.FindLive(name)
+    if not api.getGuildRosterInfo then return nil end
+    for index = 1, Directory.GetMemberCount() do
+        local current, rank, rankIndex, level, class, zone, publicNote, officerNote, online = api.getGuildRosterInfo(index)
+        if current == name then return index, {name=current,rankIndex=rankIndex,online=online and true or false} end
+    end
 end
 
 -- The caller schedules this only while a capture is pending. Every invocation
 -- performs at most 32 row reads/cleanup operations, with no frames or timers.
 function Directory.Step(workLimit)
-    if not job then return "idle" end
+    if not job then return "idle", nil, 0 end
     local guild, realm = Identity()
     local total = tonumber(api.getNumGuildMembers and api.getNumGuildMembers())
     if job.generation ~= generation or guild ~= job.guildName or realm ~= job.realmName or total ~= job.total then
-        Directory.Invalidate(); return "invalidated", "roster-changed"
+        Directory.Invalidate(); return "invalidated", "roster-changed", 0
     end
     local limit = tonumber(workLimit) or Directory.WORK_LIMIT
     if limit ~= limit or limit < 1 then limit = 1 end
@@ -126,17 +148,18 @@ function Directory.Step(workLimit)
     while used < limit and job.index <= job.total do
         local row = buffer.rows[job.index]
         if not row then row = {}; buffer.rows[job.index] = row end
-        if not api.getGuildRosterInfo or not ReadMember(job.index, row) then job = nil; return "not-ready" end
+        if not api.getGuildRosterInfo or not ReadMember(job.index, row) then job = nil; return "not-ready", nil, used + 1 end
+        if buffer.index[string.lower(row.name)] then job = nil; return "not-ready", "roster-changed", used + 1 end
         table.insert(buffer.members, row)
         buffer.index[string.lower(row.name)] = row
         job.index, used = job.index + 1, used + 1
     end
-    if job.index <= job.total then return "working" end
+    if job.index <= job.total then return "working", nil, used end
     buffer.guildName, buffer.realmName, buffer.generation = job.guildName, job.realmName, generation
     buffer.scannedAt = api.now and api.now() or 0
     activeBuffer, snapshot, memberIndex = job.bufferIndex, buffer, buffer.index
     job = nil
-    return "ready", snapshot
+    return "ready", snapshot, used
 end
 
 function Directory.IsPending() return job ~= nil end

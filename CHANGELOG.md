@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1-dev.9 — 2026-12-08
+
+- Supply complete guild directory records, including last-online periods, and fresh member indexes for BootyGuild's existing officer actions.
+- Let explicit Guild refreshes share the directory capture with other products.
+
 ## 1.0.1-dev.8 — 2026-12-08
 
 - Align standard window resize marks with the bottom-right corner.

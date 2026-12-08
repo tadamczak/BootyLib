@@ -17,6 +17,7 @@ Shared library for **Booty addons** on **WoW 1.12**.
 - Put the `BootyLib` folder in `Interface/AddOns` and enable it in the addon list.
 - Install the Booty addons you want to use alongside it.
 - Use BootyRaider 2.0.1 or later with BootyLib 1.x. BootyRaider 2.0.0 can use BootyLib 0.2.0.
+- BootyGuild 0.1.0-dev.18 requires BootyLib 1.0.1-dev.9 or later; update both folders together.
 - Restart WoW after updating.
 
 Configure each addon through its **Settings** gear.
