@@ -7,6 +7,7 @@ local Internal = BootyLib.UI.Internal
 Public.openDropdownPanel = nil
 
 Public.AddToolbarBackground = Internal.AddToolbarBackground
+Public.AnchorItemTooltip = Internal.AnchorItemTooltip
 Public.AnchorTooltip = Internal.AnchorTooltip
 Public.AnchorTooltipRightOfCursor = Internal.AnchorTooltipRightOfCursor
 Public.ApplyButtonCaptionBaseline = Internal.ApplyButtonCaptionBaseline

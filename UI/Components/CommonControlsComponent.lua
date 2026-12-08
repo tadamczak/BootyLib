@@ -89,9 +89,17 @@ end
 
 UI.AnchorTooltipRightOfCursor = UI.AnchorTooltip
 
+function UI.AnchorItemTooltip(owner)
+    -- Comparison tooltips choose a side from the cursor. Keep the item tooltip
+    -- near that cursor so the comparison stays on screen beside its source.
+    GameTooltip:ClearAllPoints()
+    GameTooltip:SetOwner(owner or UIParent, "ANCHOR_CURSOR")
+    GameTooltip.default = nil
+end
+
 function UI.ShowItemTooltip(owner)
     if not owner or not owner.itemId then return end
-    UI.AnchorTooltipRightOfCursor(owner); GameTooltip:SetHyperlink("item:" .. owner.itemId .. ":0:0:0"); GameTooltip:Show()
+    UI.AnchorItemTooltip(owner); GameTooltip:SetHyperlink("item:" .. owner.itemId .. ":0:0:0"); GameTooltip:Show()
     local texture = UI.ItemIcon(owner.itemId)
     if owner.iconRegion and texture then owner.iconRegion:SetTexture(texture) end
     if owner.label then owner.label:SetText((owner.labelPrefix or "") .. UI.GetItemLabel(owner.itemId) .. (owner.labelSuffix or "")) end

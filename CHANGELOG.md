@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1-dev.5 — 2026-12-08
+
+- Keep shared item hover and Shift comparison tooltips apart.
+
 ## 1.0.1-dev.4 — 2026-12-07
 
 - Allow opt-in live updates for an open tooltip without resetting its anchor.
