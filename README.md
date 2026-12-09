@@ -23,6 +23,12 @@ Shared library for **Booty addons** on **WoW 1.12**.
 
 Configure each addon through its **Settings** gear.
 
+BootyRaider and BootySuite Settings use a left-hand page menu. Click a page name
+to edit its options; use the indicator on the right to expand its children.
+Search filters option names and section paths. Clearing it restores the prior
+page. Profile remains available in the menu. The main Reset action keeps its
+existing addon or Suite scope; section Reset actions affect only their section.
+
 In BootySuite, the shared interface skin is under **Settings → General → Addon UI → General**.
 
 Settings that require an unavailable client feature are greyed out.

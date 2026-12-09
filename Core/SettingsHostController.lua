@@ -5,13 +5,13 @@ local serial = 0
 local defaultColor = {1, 1, 1}
 local icons = { ["Addon UI"] = "list", ["Game UI"] = "monitor", ["Addon Messages"] = "loot_tools", ["Profiler"] = "performance", ["Profile"] = "save", ["Keybindings"] = "link", ["Debug"] = "analyze" }
 
-local function AddPath(roots, path)
+local function AddPath(roots, path, provider)
     local children, current = roots, nil
     for _, caption in ipairs(path or {}) do
         local parent=current
         current = nil
-        for _, node in ipairs(children) do if node.text == caption and not node.field then current = node; break end end
-        if not current then current = {text = caption, key = caption, children = {}, expanded = false, parent=parent}; table.insert(children, current) end
+        for _, node in ipairs(children) do if node.text == caption and not node.field and (parent or node.productId==provider.id) then current = node; break end end
+        if not current then current = {text = caption, key = caption, children = {}, expanded = false, parent=parent,productId=not parent and provider.id or nil}; table.insert(children, current) end
         children = current.children
     end
     return children,current
@@ -42,18 +42,18 @@ function SettingsHost.BuildTree(providers, integrated, product, includeViewSetti
                     local path,source={caption},field.path or {}
                     local skip=source[1]==caption or source[1]==provider.settingsLabel or first and source[1]==first.label
                     for index=skip and 2 or 1,table.getn(source) do table.insert(path,source[index]) end
-                    local children,parent=AddPath(roots,path)
+                    local children,parent=AddPath(roots,path,provider)
                     table.insert(children,{text=field.label or field.key,key=field.key,field=field,db=schema.db,provider=provider,parent=parent})
                 end
             end
             for _,group in ipairs(schema.groups or {}) do
                 local path={caption}
                 for _,part in ipairs(group.path) do table.insert(path,part) end
-                local _,node=AddPath(roots,path)
+                local _,node=AddPath(roots,path,provider)
                 node.enabled,node.db=group.enabled,schema.db
             end
             for _,root in ipairs(roots) do
-                if root.key==caption then root.productId=provider.id;root.icon=UI.GetProductIcon and UI.GetProductIcon(provider) or first and first.icon or "settings" end
+                if root.productId==provider.id then root.icon=UI.GetProductIcon and UI.GetProductIcon(provider) or first and first.icon or "settings" end
             end
         end
     end
@@ -101,7 +101,9 @@ end
 local function CommitPending(nodes)
     for _, node in ipairs(nodes) do
         if node.field and node.control and node.control.CommitValue and node.control.bootyEditing then
-            node.control:CommitValue(); node.control:ClearFocus()
+            local ok,reason=node.control:CommitValue()
+            if ok==false then error(reason or "Settings edit was not committed.",0) end
+            node.control:ClearFocus()
         end
         if node.children then CommitPending(node.children) end
     end
@@ -623,12 +625,16 @@ end
 local function ClearLayout(nodes)
     for _, node in ipairs(nodes) do
         node.layoutVisible = false
+        node.navigationReset = nil
         if node.children then ClearLayout(node.children) end
     end
 end
 local function CloseChoices(nodes)
     for _, node in ipairs(nodes) do
-        if node.control and node.control.panel then node.control.panel:Hide() end
+        if node.control and node.control.panel then
+            local ok,reason=node.control.panel:Hide()
+            if ok==false then error(reason or "Settings choice cleanup refused.",0) end
+        end
         if node.children then CloseChoices(node.children) end
     end
 end
@@ -646,6 +652,10 @@ local function RefreshNodes(nodes)
     for _, node in ipairs(nodes) do
         if node.field and node.control then
             local enabled = SettingsHost.IsNodeEnabled(node)
+            if node.navigationLabel then
+                node.navigationLabel:SetTextColor(unpack(enabled and UI.TextColors.white or UI.TextColors.gray))
+                node.navigationValue:SetAlpha(enabled and 1 or 0.42)
+            end
             if node.field.type == "heading" or node.field.type == "status" then
                 -- Informational rows are labels, never editable or disabled inputs.
             elseif node.field.type == "checkbox" then UI.Settings.SetCheckboxEnabled(node.control, enabled)
@@ -918,6 +928,203 @@ function SettingsHost.CreateTabbedPanel(parent,product,host,options)
     shell:Hide();return state
 end
 
+local function LayoutNavigationField(node,page,state,x,y,width)
+    if not node.control then CreateField(node,page,state);Synchronize(node)
+    elseif not state.geometryOnly then Synchronize(node) end
+    node.layoutVisible=true
+    local control,kind=node.control,node.field.type
+    if kind=="heading" or kind=="status" or kind=="action" or node.preview or node.field.fullWidth then
+        node.bootyWrapWidth=width
+        return LayoutField(node,page,x,y,kind=="action" and math.min(180,width) or width)
+    end
+    local label=node.label or control.label
+    if kind=="slider" then
+        if not node.navigationLabel then
+            node.navigationLabel=UI.CreateComponentLabel(page,node.text,"white")
+            node.navigationValue=UI.CreateComponentLabel(page,"","gold")
+        end
+        label=node.navigationLabel
+        getglobal(control:GetName().."Text"):Hide()
+        getglobal(control:GetName().."Low"):Hide();getglobal(control:GetName().."High"):Hide()
+        node.navigationValue:SetText(tostring(control:GetValue()))
+        if not node.navigationSliderBound then
+            local changed=control:GetScript("OnValueChanged")
+            control:SetScript("OnValueChanged",function()
+                if changed then changed() end
+                node.navigationValue:SetText(tostring(control:GetValue()))
+            end)
+            node.navigationSliderBound=true
+        end
+    end
+    local labelWidth=math.max(1,math.min(220,width*0.49))
+    local stacked=width<350 and kind~="checkbox" and kind~="color"
+    if stacked then labelWidth=width end
+    label:SetJustifyH("LEFT");label:SetJustifyV("MIDDLE")
+    local font,size=label:GetFont();label:SetFont(font,size,"")
+    local labelHeight=math.max(16,UI.MeasureTextHeight(label,labelWidth))
+    local top=stacked and labelHeight+5 or 0
+    local controlX=stacked and x or x+labelWidth+12
+    local available=stacked and width or math.max(1,width-labelWidth-12)
+    label:ClearAllPoints();label:SetPoint("TOPLEFT",page,"TOPLEFT",x,y)
+    label:SetWidth(labelWidth);label:SetHeight(labelHeight);label:Show()
+    control:ClearAllPoints();control:SetPoint("TOPLEFT",page,"TOPLEFT",controlX,y-top)
+    if kind=="slider" then
+        control:SetWidth(math.max(1,math.min(190,available-44)))
+        node.navigationValue:ClearAllPoints();node.navigationValue:SetPoint("LEFT",control,"RIGHT",10,0)
+        node.navigationValue:SetWidth(34);node.navigationValue:SetHeight(22);node.navigationValue:Show()
+    elseif kind=="checkbox" then
+        if control.labelHit then
+            control.labelHit:ClearAllPoints();control.labelHit:SetPoint("TOPLEFT",page,"TOPLEFT",x,y)
+            control.labelHit:SetWidth(labelWidth);control.labelHit:SetHeight(labelHeight)
+        end
+    elseif kind=="color" then
+        control:SetWidth(math.min(24,available))
+    else
+        control:SetWidth(math.min(240,available))
+        if control.panel then
+            control.panel:SetWidth(math.max(180,control:GetWidth()))
+            for _,option in ipairs(control.panel.options) do option:SetWidth(math.max(166,control:GetWidth()-14)) end
+        end
+    end
+    control:Show()
+    return math.max(labelHeight,top+control:GetHeight())+12
+end
+
+local function AttachNavigation(state,product,host)
+    state.wrapFields=true
+    UI.Window.SetProjectSurfaceOpacity(state.window,0.82,1)
+    UI.SetSurfaceTransparent(state.window.content,true)
+    UI.SetSurfaceHorizontalBorders(state.window.titleBar,false,true)
+    local roots={}
+    for _,root in ipairs(state.tree) do
+        if not host.integrated and root.productId==product.id then
+            for _,node in ipairs(root.children) do table.insert(roots,node) end
+        else table.insert(roots,root) end
+    end
+    local function Cleanup()
+        CommitPending(state.tree);CloseChoices(state.tree);CloseProfiles(state)
+        if state.profileConfirm then state.profileConfirm:Hide() end
+        return true
+    end
+    state.navigation=UI.CreateSettingsNavigation(state.window.content,roots,{
+        searchRoots=state.tree,identityPrefix=product.id..":",
+        isEnabled=SettingsHost.IsNodeEnabled,beforeChange=Cleanup,
+        getOffset=function() return state.viewport:GetVerticalScroll() end,
+        setOffset=function(value) state.viewport:SetVerticalScroll(value) end,
+        refresh=function() state.Reflow() end})
+    state.pageTitle=UI.CreateHeading(state.toolbar,"",2,"gold")
+    state.pageTitle:SetJustifyH("LEFT")
+    UI.SetSurfaceHorizontalBorders(state.toolbar,false,false)
+    local function HideNavigationLabels(nodes)
+        for _,node in ipairs(nodes) do
+            if not node.layoutVisible then
+                if node.navigationLabel then node.navigationLabel:Hide();node.navigationValue:Hide() end
+            end
+            if node.children then HideNavigationLabels(node.children) end
+        end
+    end
+    local function Render(nodes,y,width,sections)
+        for _,node in ipairs(nodes or {}) do
+            if Visible(node) then
+                if node.profileControls then
+                    node.layoutVisible=true
+                    local view=node.profileView or CreateProfileControls(node,state.page,state)
+                    view.Layout(8,y,math.max(1,width-16));y=y-node.height
+                elseif node.field and not node.navigationReset then
+                    y=y-LayoutNavigationField(node,state.page,state,8,y,math.max(1,width-16))
+                elseif sections then
+                    local terminal=true
+                    for _,child in ipairs(node.children) do if child.children then terminal=false;break end end
+                    if terminal then
+                        node.layoutVisible=true
+                        if not node.control then
+                            local section=node
+                            node.control=UI.CreateSettingsSection(state.page,node.text,function()
+                                if not SettingsHost.IsNodeEnabled(section) then return end
+                                Cleanup();section.contentCollapsed=not section.contentCollapsed;state.Reflow()
+                            end)
+                        end
+                        node.control:ClearAllPoints();node.control:SetPoint("TOPLEFT",state.page,"TOPLEFT",0,y)
+                        node.control:SetWidth(width);node.control:Show()
+                        node.control.indicator:SetText(node.contentCollapsed and "+" or "-")
+                        for _,child in ipairs(node.children) do
+                            if child.field and child.field.resetKeys and Visible(child) then
+                                if not child.control then CreateField(child,state.page,state) end
+                                child.navigationReset=true;child.layoutVisible=true
+                                child.control:ClearAllPoints();child.control:SetPoint("TOPRIGHT",node.control,"TOPRIGHT",-26,-3)
+                                child.control:SetWidth(58);child.control:SetHeight(20);child.control:Show()
+                            end
+                        end
+                        y=y-32
+                        if not node.contentCollapsed then y=Render(node.children,y,width,false) end
+                    end
+                end
+            end
+        end
+        return y
+    end
+    local function Measure(width)
+        state.page:SetWidth(width);ClearLayout(state.tree)
+        local selected=state.navigation.GetSelected()
+        local y=selected and Render(selected.children,-4,width,true) or -4
+        HideUnused(state.tree);HideNavigationLabels(state.tree)
+        state.page.settingsContentHeight=math.max(1,-y+4)
+        return state.page.settingsContentHeight
+    end
+    state.Layout=function()
+        if not state.window:IsVisible() then return end
+        local width,height=math.max(1,state.window:GetWidth()-8),math.max(1,state.window:GetHeight()-38)
+        local x,fullWidth,selected=state.navigation.Layout(width,height)
+        state.toolbar:ClearAllPoints();state.toolbar:SetPoint("TOPLEFT",state.window.content,"TOPLEFT",x,-8)
+        state.toolbar:SetWidth(fullWidth);state.toolbar:SetHeight(64)
+        state.search:ClearAllPoints();state.search:SetPoint("TOPRIGHT",state.toolbar,"TOPRIGHT",0,0)
+        state.search:SetWidth(math.min(300,fullWidth))
+        state.pageTitle:ClearAllPoints();state.pageTitle:SetPoint("TOPLEFT",state.toolbar,"TOPLEFT",0,-34)
+        state.pageTitle:SetWidth(math.max(1,fullWidth-(state.reset and 68 or 0)));state.pageTitle:SetHeight(26)
+        state.pageTitle:SetText(selected and selected.text or "No matching settings")
+        if state.reset then state.reset:ClearAllPoints();state.reset:SetPoint("TOPRIGHT",state.toolbar,"TOPRIGHT",0,-34) end
+        local viewHeight=math.max(1,height-80)
+        local contentWidth,contentHeight,overflow,maximum=UI.ResolveScrollLayout(fullWidth,viewHeight,20,Measure)
+        state.viewportHeight,state.maximumScroll=viewHeight,maximum
+        state.viewport.bootyScrollGutter=overflow and 20 or 0
+        state.viewport:ClearAllPoints();state.viewport:SetPoint("TOPLEFT",state.window.content,"TOPLEFT",x,-76)
+        state.viewport:SetWidth(contentWidth);state.viewport:SetHeight(viewHeight)
+        state.page:SetWidth(contentWidth);state.page:SetHeight(contentHeight)
+        if state.scrollBar then
+            state.scrollBar:ClearAllPoints();state.scrollBar:SetPoint("TOPLEFT",state.window.content,"TOPLEFT",x+contentWidth+4,-92)
+            state.scrollBar:SetWidth(16);state.scrollBar:SetHeight(math.max(1,viewHeight-32))
+        end
+        UI.ApplyScrollRange(state.viewport,state.scrollBar,maximum)
+        if not state.geometryOnly then state.RefreshEnabled() end
+    end
+    state.search:SetScript("OnTextChanged",function()
+        if state.restoringSearch then return end
+        local ok,failure=pcall(state.navigation.SetQuery,this:GetText())
+        if not ok then
+            state.restoringSearch=true;state.search:SetText(state.navigation.GetQuery());state.restoringSearch=nil
+            error(failure,0)
+        end
+    end)
+    state.viewport:SetScript("OnMouseWheel",function()
+        state.viewport:SetVerticalScroll(state.viewport:GetVerticalScroll()-(arg1 or 0)*36)
+        UI.ApplyScrollRange(state.viewport,state.scrollBar,state.maximumScroll or 0)
+    end)
+    -- Refuse the close before native Hide commits visibility. The native OnHide
+    -- path also restores the window when an external caller bypasses this port.
+    local hide=state.window.Hide
+    state.window.Hide=function(window) Cleanup();return hide(window) end
+    local minimize=state.window.minimizeButton
+    if minimize then
+        local minimizeClick=minimize:GetScript("OnClick")
+        minimize:SetScript("OnClick",function() Cleanup();return minimizeClick() end)
+    end
+    local onHide=state.window:GetScript("OnHide")
+    state.window:SetScript("OnHide",function()
+        local ok,failure=pcall(function() Cleanup();if onHide then onHide() end end)
+        if not ok then state.window:Show();error(failure,0) end
+    end)
+end
+
 function SettingsHost.Toggle(product,host,providers)
     -- The host follows the click before Toggle. Keep the last successful source
     -- separately so a failed Open/Reflow can be retried instead of closed.
@@ -1085,6 +1292,7 @@ function SettingsHost.Open(product, host, providers)
     state.viewport.bootySettingsState = state
     state.viewport:SetScrollChild(state.page)
     state.viewport:SetScript("OnSizeChanged", function() if state.page then state.Resize() end end)
+    if product.id=="raider" or product.id=="suite" then AttachNavigation(state,product,host) end
     window.AttachView(state)
     Lib.Core.SettingsSearch.Apply(state.tree, "")
     SettingsHost.windows[owner] = state
