@@ -10,6 +10,7 @@ function UI.CreateSettingsSection(parent,text,onToggle)
     fill:SetGradientAlpha("HORIZONTAL",0,0,0,0.42,0,0,0,0)
     row.indicator=UI.CreateComponentLabel(row,"-","gold")
     row.indicator:SetPoint("RIGHT",row,"RIGHT",-6,0);row.indicator:SetWidth(16)
+    function row:SetExpanded(expanded) self.indicator:SetText(expanded and "-" or "+") end
     row:SetScript("OnClick",onToggle)
     return row
 end
@@ -39,6 +40,7 @@ function UI.CreateSettingsNavigation(parent, roots, options)
     Index(roots, options.identityPrefix or "")
     local function Enabled(node) return options.isEnabled(node) end
     local function ContentSections(node)
+        if options.inlineSections==false then return false end
         local count=0
         for _,child in ipairs(node.children or {}) do
             if not child.children then return false end
@@ -76,7 +78,12 @@ function UI.CreateSettingsNavigation(parent, roots, options)
         if not node or not node.navigationId or node.visible == false or not Enabled(node) then return false end
         if selected == node then return true end
         BeforeChange()
-        if selected then offsets[selected.navigationId] = options.getOffset() end
+        local previousOffset=selected and options.getOffset()
+        if options.select then
+            local ok,reason=options.select(node)
+            if ok==false then return false,reason end
+        end
+        if selected then offsets[selected.navigationId] = previousOffset end
         selected = node
         options.setOffset(offsets[node.navigationId] or 0)
         options.refresh()
@@ -122,10 +129,12 @@ function UI.CreateSettingsNavigation(parent, roots, options)
         end
         options.refresh(); return true
     end
+    local function SelectRow() return api.Select(this.node) end
+    local function ToggleRow() return api.Toggle(this.node) end
     local function CreateRow(node)
         local row=UI.CreateControl(nil,page)
         row.node=node
-        row.label=UI.CreateComponentLabel(row,node.text,"gold")
+        row.label=UI.CreateComponentLabel(row,node.navigationText or node.text,"gold")
         row.label:SetJustifyH("LEFT");row.label:SetJustifyV("MIDDLE")
         local font,size=row.label:GetFont();row.label:SetFont(font,size,"")
         row.fill=UI.CreateTexture(row,nil,"BACKGROUND");row.fill:SetAllPoints(row)
@@ -136,11 +145,12 @@ function UI.CreateSettingsNavigation(parent, roots, options)
         local highlight=row.GetHighlightTexture and row:GetHighlightTexture()
         if highlight then highlight:SetAlpha(0.10) end
         row.toggle=UI.CreateControl(nil,row);row.toggle:SetWidth(20)
+        row.toggle.node=node
         row.toggle:SetPoint("TOPRIGHT",row,"TOPRIGHT",0,0);row.toggle:SetPoint("BOTTOMRIGHT",row,"BOTTOMRIGHT",0,0)
         row.indicator=UI.CreateComponentLabel(row.toggle,"","gold");row.indicator:SetAllPoints(row.toggle)
         row.indicator:SetJustifyH("CENTER")
-        row:SetScript("OnClick",function() api.Select(node) end)
-        row.toggle:SetScript("OnClick",function() api.Toggle(node) end)
+        row:SetScript("OnClick",SelectRow)
+        row.toggle:SetScript("OnClick",ToggleRow)
         rows[node.navigationId]=row;node.menuControl=row
         return row
     end
@@ -154,7 +164,7 @@ function UI.CreateSettingsNavigation(parent, roots, options)
                     local children=HasChildren(node)
                     local inset=10+depth*10
                     row.label:SetWidth(math.max(1,width-inset-24))
-                    local height=math.max(26,UI.MeasureTextHeight(row.label,math.max(1,width-inset-24))+8)
+                    local height=math.max(26,UI.MeasureSettingsLabelHeight(row.label,math.max(1,width-inset-24))+8)
                     row:ClearAllPoints();row:SetPoint("TOPLEFT",page,"TOPLEFT",0,-y)
                     row:SetWidth(width);row:SetHeight(height)
                     row.label:ClearAllPoints();row.label:SetPoint("LEFT",row,"LEFT",inset,0);row.label:SetHeight(height)

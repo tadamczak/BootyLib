@@ -240,6 +240,10 @@ end
 
 function Settings.CreateColor(parent, x, y, label, key, onChanged, binding)
     local button = Booty.UI.Internal.CreateControl(nil, parent)
+    local ownedPickerCallback
+    function button:ClosePicker()
+        if ownedPickerCallback and ColorPickerFrame.func==ownedPickerCallback then ColorPickerFrame:Hide() end
+    end
     button:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     button:SetWidth(176)
     button:SetHeight(20)
@@ -285,6 +289,7 @@ function Settings.CreateColor(parent, x, y, label, key, onChanged, binding)
             owner.swatch:SetTexture(original[1], original[2], original[3], 1)
             if owner.onChanged then owner.onChanged(owner.settingKey) end
         end
+        ownedPickerCallback=ColorPickerFrame.func
         local pickerControls = {
             ColorPickerFrame,
             getglobal("ColorPickerOkayButton") or getglobal("ColorPickerFrameOkayButton"),

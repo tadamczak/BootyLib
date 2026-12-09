@@ -75,6 +75,7 @@ Public.CreateReadOnlyInput = Internal.CreateReadOnlyInput
 Public.CreateResizeGrip = Internal.CreateResizeGrip
 Public.CreateResponsiveCanvas = Internal.CreateResponsiveCanvas
 Public.CreateScrollFrame = Internal.CreateScrollFrame
+Public.LayoutSettingsField = Internal.LayoutSettingsField
 Public.CreateSettingsNavigation = Internal.CreateSettingsNavigation
 Public.CreateSettingsSection = Internal.CreateSettingsSection
 Public.CreateSearchBox = Internal.CreateSearchBox

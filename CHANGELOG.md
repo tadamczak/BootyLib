@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.3 — 2026-12-09
+
+- Use the Settings page menu for every shared host; retain bare-root fields, drafts, profiles and resize measurement caches.
+
 ## 1.1.0-dev.2 — 2026-12-09
 
 - Extend the shared Settings page menu to embedded Frame and Focus options, retaining their own views and profiles.

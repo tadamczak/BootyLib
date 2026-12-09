@@ -631,6 +631,7 @@ local function ClearLayout(nodes)
 end
 local function CloseChoices(nodes)
     for _, node in ipairs(nodes) do
+        if node.control and node.control.ClosePicker then node.control:ClosePicker() end
         if node.control and node.control.panel then
             local ok,reason=node.control.panel:Hide()
             if ok==false then error(reason or "Settings choice cleanup refused.",0) end
@@ -767,7 +768,6 @@ function SettingsHost.CreatePanel(parent, product, host, options)
     state.search = UI.CreateFramedEditBox(state.toolbar, nil, 250)
     state.search:SetPoint("LEFT", state.toolbar, "LEFT", 0, 0); state.search:SetHeight(24)
     UI.AttachTooltip(state.search, "Search settings", "Filter labels and their full section path. Open sections to inspect matching fields.")
-    UI.AttachPlaceholder(state.search, "Search settings")
     serial = serial + 1
     state.viewport = UI.CreateScrollFrame("BootySettingsPanelViewport" .. serial, frame, "UIPanelScrollFrameTemplate")
     state.scrollBar = getglobal(state.viewport:GetName() .. "ScrollBar")
@@ -923,69 +923,7 @@ local function LayoutNavigationField(node,page,state,x,y,width)
         node.bootyWrapWidth=width
         return LayoutField(node,page,x,y,kind=="action" and math.min(180,width) or width)
     end
-    local label=node.label or control.label
-    if kind=="slider" then
-        if not node.navigationLabel then
-            node.navigationLabel=UI.CreateComponentLabel(page,node.text,"white")
-            node.navigationValue=UI.CreateComponentLabel(page,"","gold")
-        end
-        label=node.navigationLabel
-        getglobal(control:GetName().."Text"):Hide()
-        getglobal(control:GetName().."Low"):Hide();getglobal(control:GetName().."High"):Hide()
-        node.navigationValue:SetText(tostring(control:GetValue()))
-        if not node.navigationSliderBound then
-            local changed=control:GetScript("OnValueChanged")
-            control:SetScript("OnValueChanged",function()
-                if changed then changed() end
-                node.navigationValue:SetText(tostring(control:GetValue()))
-            end)
-            node.navigationSliderBound=true
-        end
-    end
-    local labelWidth=math.max(1,math.min(220,width*0.49))
-    local stacked=width<350 and kind~="checkbox" and kind~="color"
-    if stacked then labelWidth=width end
-    label:SetJustifyH("LEFT");label:SetJustifyV("MIDDLE")
-    local font,size=label:GetFont();label:SetFont(font,size,"")
-    local labelHeight=math.max(16,UI.MeasureTextHeight(label,labelWidth))
-    local top=stacked and labelHeight+5 or 0
-    local controlX=stacked and x or x+labelWidth+12
-    local available=stacked and width or math.max(1,width-labelWidth-12)
-    label:ClearAllPoints();label:SetPoint("TOPLEFT",page,"TOPLEFT",x,y)
-    label:SetWidth(labelWidth);label:SetHeight(labelHeight);label:Show()
-    control:ClearAllPoints();control:SetPoint("TOPLEFT",page,"TOPLEFT",controlX,y-top)
-    if kind=="slider" then
-        control:SetWidth(math.max(1,math.min(190,available-44)))
-        node.navigationValue:ClearAllPoints();node.navigationValue:SetPoint("LEFT",control,"RIGHT",10,0)
-        node.navigationValue:SetWidth(34);node.navigationValue:SetHeight(22);node.navigationValue:Show()
-    elseif kind=="checkbox" then
-        if control.labelHit then
-            control.labelHit:ClearAllPoints();control.labelHit:SetPoint("TOPLEFT",page,"TOPLEFT",x,y)
-            control.labelHit:SetWidth(labelWidth);control.labelHit:SetHeight(labelHeight)
-        end
-    elseif kind=="color" then
-        control:SetWidth(math.min(24,available))
-    else
-        control:SetWidth(math.min(240,available))
-        if control.panel then
-            if control.bootyDropdownText then control.bootyTextWidth=nil;UI.ReflowControlText(control) end
-            if control.panel.SetClampedToScreen then control.panel:SetClampedToScreen(true) end
-            local popupWidth=math.max(180,control:GetWidth())
-            local padding=kind=="multiselect" and 44 or 32
-            for _,option in ipairs(control.panel.options) do
-                if option.label then popupWidth=math.max(popupWidth,NaturalLabelWidth(option.label)+padding) end
-            end
-            popupWidth=math.min(popupWidth,math.max(1,UIParent:GetWidth()-16))
-            control.panel:SetWidth(popupWidth)
-            for _,option in ipairs(control.panel.options) do
-                option:SetWidth(math.max(1,popupWidth-14))
-                if option.label then option.label:SetWidth(math.max(1,popupWidth-padding)) end
-            end
-        end
-    end
-    control:Show()
-    node.height=math.max(labelHeight,top+control:GetHeight())+12
-    return node.height
+    return UI.LayoutSettingsField(node,page,x,y,width)
 end
 
 AttachNavigation=function(state,product,host,embedded,geometryOwner)
@@ -999,7 +937,11 @@ AttachNavigation=function(state,product,host,embedded,geometryOwner)
     local roots={}
     for _,root in ipairs(state.tree) do
         if (embedded or not host.integrated) and root.productId==product.id then
-            for _,node in ipairs(root.children) do table.insert(roots,node) end
+            local direct=false
+            for _,node in ipairs(root.children) do if not node.children then direct=true;break end end
+            if direct then
+                root.navigationText="General";table.insert(roots,root)
+            else for _,node in ipairs(root.children) do table.insert(roots,node) end end
         else table.insert(roots,root) end
     end
     local function Cleanup()
@@ -1099,7 +1041,7 @@ AttachNavigation=function(state,product,host,embedded,geometryOwner)
         state.search:SetWidth(math.min(300,fullWidth))
         state.pageTitle:ClearAllPoints();state.pageTitle:SetPoint("TOPLEFT",state.toolbar,"TOPLEFT",0,-34)
         state.pageTitle:SetWidth(math.max(1,fullWidth-(state.reset and 68 or 0)));state.pageTitle:SetHeight(26)
-        state.pageTitle:SetText(selected and selected.text or "No matching settings")
+        state.pageTitle:SetText(selected and (selected.navigationText or selected.text) or "No matching settings")
         if state.reset then state.reset:ClearAllPoints();state.reset:SetPoint("TOPRIGHT",state.toolbar,"TOPRIGHT",0,-34) end
         local viewHeight=math.max(1,height-80)
         local contentWidth,contentHeight,overflow,maximum=UI.ResolveScrollLayout(fullWidth,viewHeight,20,Measure)
@@ -1123,6 +1065,7 @@ AttachNavigation=function(state,product,host,embedded,geometryOwner)
             error(failure,0)
         end
     end)
+    UI.AttachPlaceholder(state.search,"Search settings")
     state.viewport:SetScript("OnMouseWheel",function()
         state.viewport:SetVerticalScroll(state.viewport:GetVerticalScroll()-(arg1 or 0)*36)
         UI.ApplyScrollRange(state.viewport,state.scrollBar,state.maximumScroll or 0)
@@ -1268,7 +1211,6 @@ function SettingsHost.Open(product, host, providers)
         state.viewport:SetVerticalScroll(0); state.Reflow()
     end)
     state.search:SetScript("OnEscapePressed", function() this:SetText(""); this:ClearFocus() end)
-    UI.AttachPlaceholder(state.search, "Search settings")
     if state.ProfileContext then
         state.reset = UI.CreateButton(state.toolbar, nil, "Reset", 58, 24)
         UI.StyleActionButton(state.reset); state.reset:SetPoint("RIGHT", state.toolbar, "RIGHT", 0, 0)
@@ -1311,7 +1253,7 @@ function SettingsHost.Open(product, host, providers)
     state.viewport.bootySettingsState = state
     state.viewport:SetScrollChild(state.page)
     state.viewport:SetScript("OnSizeChanged", function() if state.page then state.Resize() end end)
-    if product.id=="raider" or product.id=="suite" then AttachNavigation(state,product,host) end
+    AttachNavigation(state,product,host)
     window.AttachView(state)
     Lib.Core.SettingsSearch.Apply(state.tree, "")
     SettingsHost.windows[owner] = state
