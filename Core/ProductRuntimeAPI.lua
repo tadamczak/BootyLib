@@ -245,6 +245,27 @@ function Runtime.StopProduct(id)
     return true
 end
 
+function Runtime.ResumeProduct(id)
+    local product=Runtime.products[id]
+    if not product or not product.stopped then return false,"Product is not stopped." end
+    if product.failure then return false,product.failure end
+    local start=product.Start
+    if type(start)~="function" then return false,"This product cannot resume without /reload." end
+    local runtime=Runtime
+    if product.stopCleanupPending then
+        if not runtime or type(runtime.StopProduct)~="function" then return false,"Stop cleanup is unavailable." end
+        local cleaned,result,message=pcall(runtime.StopProduct,id)
+        if not cleaned or result==false then return false,message or tostring(result) end
+    end
+    local host=runtime and runtime.hosts and runtime.hosts[id]
+    local ok,result,message=pcall(start,host)
+    if not ok or result==false then return false,message or tostring(result) end
+    product.stopped=nil
+    if runtime and runtime.RefreshDirectory then runtime.RefreshDirectory(false) end
+    if host and host.ApplySettings then host.ApplySettings() end
+    return true
+end
+
 Lib.Data.RegisterOwner("lib", "BootyLibDB", function(key)
     return key == "uiSkin" or key == "chatActionLogs" or key == "suppressLoginMessage" or key == "settingsProfiles" or key == "currentSettingsProfile" or key == "currentSettingsProfiles" or key == "addonSettingsProfiles"
 end, function(db)

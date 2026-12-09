@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1-dev.10 — 2026-12-09
+
+- Own the existing product Resume transition, including pending host cleanup, retained host identity and settings refresh.
+
 ## 1.0.1-dev.9 — 2026-12-08
 
 - Supply complete guild directory records, including last-online periods, and fresh member indexes for BootyGuild's existing officer actions.
