@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.4 — 2026-12-09
+
+- Remove the unused Settings renderer after migrating every supported host; preserve existing field and profile contracts.
+
 ## 1.1.0-dev.3 — 2026-12-09
 
 - Use the Settings page menu for every shared host; retain bare-root fields, drafts, profiles and resize measurement caches.

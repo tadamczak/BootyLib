@@ -3,7 +3,6 @@ local SettingsHost = { windows = {} }
 Lib.Core.SettingsHost = SettingsHost
 local serial = 0
 local defaultColor = {1, 1, 1}
-local icons = { ["Addon UI"] = "list", ["Game UI"] = "monitor", ["Addon Messages"] = "loot_tools", ["Profiler"] = "performance", ["Profile"] = "save", ["Keybindings"] = "link", ["Debug"] = "analyze" }
 
 local function AddPath(roots, path, provider)
     local children, current = roots, nil
@@ -392,38 +391,6 @@ NaturalLabelHeight = function(label, width)
     end
     return label.bootyNaturalHeight
 end
-local function MeasureField(node)
-    local control, kind = node.control, node.field.type
-    if kind == "heading" or kind == "status" then return NaturalLabelWidth(control) end
-    if kind == "action" then return math.max(58, NaturalLabelWidth(control.label) + 24) end
-    if node.label then
-        local width = math.max(180, NaturalLabelWidth(node.label))
-        if kind == "choice" or kind == "dropdown" or kind=="multiselect" then
-            width = math.max(width, NaturalLabelWidth(control.label or control) + 32)
-            for _, option in ipairs(control.panel.options) do
-                width = math.max(width, NaturalLabelWidth(option.label or option) + (kind=="multiselect" and 44 or 32))
-            end
-        end
-        return node.field.inlineLabel and width+NaturalLabelWidth(node.label)+10 or width
-    elseif kind == "slider" then
-        local name = control:GetName()
-        local label = getglobal(name .. "Text")
-        local font, size, flags = label:GetFont()
-        if node.bootySliderMeasureText == label:GetText() and node.bootySliderMeasureFont == font and node.bootySliderMeasureSize == size and node.bootySliderMeasureFlags == flags and node.bootySliderMeasureWidth then
-            return node.bootySliderMeasureWidth
-        end
-        local caption, width = label:GetText(), NaturalLabelWidth(label)
-        label:SetText(node.text .. ": " .. tostring(node.field.min or 0)); width = math.max(width, NaturalLabelWidth(label))
-        label:SetText(node.text .. ": " .. tostring(node.field.max or 100)); width = math.max(width, NaturalLabelWidth(label))
-        label:SetText(caption)
-        width = math.max(170, width + 8,
-            NaturalLabelWidth(getglobal(name .. "Low")) + NaturalLabelWidth(getglobal(name .. "High")) + 32)
-        node.bootySliderMeasureText, node.bootySliderMeasureFont, node.bootySliderMeasureSize, node.bootySliderMeasureFlags = caption, font, size, flags
-        node.bootySliderMeasureWidth = width
-        return width
-    end
-    return (kind == "color" and 26 or control:GetWidth() + 2) + NaturalLabelWidth(control.label) + 4
-end
 local function FieldLabelWidth(node, label, width)
     local natural = NaturalLabelWidth(label)
     if not node.bootyWrapWidth then return natural end
@@ -452,7 +419,7 @@ local function MeasureFieldHeight(node, width)
     if node.label and node.field.inlineLabel then height=math.max(control:GetHeight(),labelHeight)+10 end
     return height,bottom,top
 end
-local function LayoutField(node, page, x, y, width)
+local function LayoutSpecialField(node, page, x, y, width)
     local control, kind = node.control, node.field.type
     if kind == "heading" or kind == "status" then
         node.height=MeasureFieldHeight(node,width)
@@ -547,81 +514,6 @@ local function LayoutField(node, page, x, y, width)
     return node.height
 end
 local function Visible(node) return node.visible ~= false end
-local function ToggleAccordion()
-    -- Lua 5.0 clears a generic-for variable after traversal.
-    -- Resolve the clicked node from its pooled control instead.
-    local selected = this.bootySettingsNode
-    if not SettingsHost.IsNodeEnabled(selected) then return end
-    selected.expanded = not selected.expanded; this.bootySettingsState.Reflow()
-end
-local function LayoutNodes(nodes, page, state, depth, y)
-    local index = 1
-    while index <= table.getn(nodes) do
-        local node = nodes[index]
-        local shown = Visible(node)
-        if shown then
-            node.layoutVisible = true
-            local x = depth * 18
-            if node.profileControls then
-                local view = node.profileView or CreateProfileControls(node, page, state)
-                view.Layout(x, y, math.max(1, page:GetWidth() - x - 4)); y = y - node.height
-            elseif node.field and node.field.fullWidth then
-                local width=math.max(1,page:GetWidth()-x-4)
-                node.bootyWrapWidth=width
-                if not node.control then CreateField(node,page,state);Synchronize(node)
-                elseif not state.geometryOnly then Synchronize(node) end
-                y=y-LayoutField(node,page,x,y,width)
-            elseif node.field then
-                local items = node.gridItems
-                if not items then
-                    items = {bootyNoWrap = not state.wrapFields, bootyMeasureItem = MeasureField, bootyMeasureHeight = MeasureFieldHeight, bootyLayoutItem = LayoutField}
-                    node.gridItems = items
-                end
-                while table.getn(items) > 0 do table.remove(items) end
-                while index <= table.getn(nodes) and nodes[index].field do
-                    local fieldNode = nodes[index]
-                    if fieldNode.field.fullWidth then break end
-                    if fieldNode.field.row~=node.field.row then break end
-                    if fieldNode ~= node and (node.field.preview or fieldNode.field.preview) then break end
-                    if Visible(fieldNode) then
-                        fieldNode.layoutVisible = true
-                        fieldNode.bootyWrapWidth = state.wrapFields and math.max(1, page:GetWidth() - x - 4) or nil
-                        if not fieldNode.control then CreateField(fieldNode, page, state); Synchronize(fieldNode)
-                        elseif not state.geometryOnly then Synchronize(fieldNode) end
-                        table.insert(items, fieldNode)
-                    end
-                    index = index + 1
-                end
-                y = y - UI.Settings.LayoutGrid(page, items, x, y, math.max(1, page:GetWidth() - x - 4), 0)
-                state.requiredContentWidth = math.max(state.requiredContentWidth, x + items.bootyRequiredWidth + 4)
-                index = index - 1
-            else
-                if not node.control then
-                    if depth == 0 then node.control = UI.Settings.CreateSectionAccordion(page, node.text, 0, 0, state.sectionHeadingLevel or 2, node.icon or icons[node.text] or "list")
-                    else node.control = UI.Settings.CreateAccordion(page, node.text, 0) end
-                    node.control.bootySettingsNode = node
-                    node.control.bootySettingsState = state
-                    node.control:SetScript("OnClick", ToggleAccordion)
-                end
-                if node.bootyLayoutX ~= x or node.bootyLayoutY ~= y then
-                    node.control:ClearAllPoints(); node.control:SetPoint("TOPLEFT", page, "TOPLEFT", x, y)
-                    node.control:SetPoint("TOPRIGHT", page, "TOPRIGHT", -4, y)
-                    node.bootyLayoutX, node.bootyLayoutY = x, y
-                end
-                if node.bootyLayoutExpanded ~= node.expanded then
-                    if node.control.indicator then node.control.indicator:SetText(node.expanded and "-" or "+") end
-                    if node.control.SetExpanded then node.control:SetExpanded(node.expanded) end
-                    node.bootyLayoutExpanded = node.expanded
-                end
-                if not node.control:IsShown() then node.control:Show() end
-                y = y - (depth == 0 and 38 or 30)
-                if node.expanded then y = LayoutNodes(node.children, page, state, depth + 1, y) end
-            end
-        end
-        index = index + 1
-    end
-    return y
-end
 local function ClearLayout(nodes)
     for _, node in ipairs(nodes) do
         node.layoutVisible = false
@@ -684,26 +576,6 @@ local function RefreshNodes(nodes)
             end
             RefreshNodes(node.children)
         end
-    end
-end
-local function ApplyFieldMinimum(state)
-    if state.applyingMinimum then return end
-    local inset = state.viewport.bootyWidthInset or 16
-    local maximum = math.max(320, math.min(1100, UIParent:GetWidth() - 32))
-    local required = math.max(math.min(350, maximum), state.requiredContentWidth + inset + (state.viewport.bootyScrollGutter or 0))
-    local width = math.min(required, maximum)
-    state.requiredWindowWidth, state.maximumWindowWidth = required, maximum
-    state.minimumWidthFailure = required > maximum and "Natural settings fields exceed the available window width." or nil
-    -- The longest indivisible field also bounds a one-column window. Reserving
-    -- the gutter here follows the resolved layout, never a permanent scrollbar.
-    state.window:SetMinResize(width, math.min(420, math.max(260, UIParent:GetHeight() - 32)))
-    if state.window:GetWidth() < width then
-        state.applyingMinimum = true
-        state.window:SetWidth(width)
-        state.applyingMinimum = nil
-        -- The native size event is suppressed by the outer reflow guard. Resolve
-        -- the new owner rectangle here, without entering a second outer refresh.
-        UI.Settings.UpdateScroll(state.viewport, state.page, state.page.settingsContentHeight)
     end
 end
 local function ResizeSettingsTick()
@@ -783,46 +655,13 @@ function SettingsHost.CreatePanel(parent, product, host, options)
         if changed and not state.reflowBusy then state.Reflow() end
     end
     state.RefreshEnabled = function() RefreshNodes(state.tree); state.RefreshPreviews() end
-    local function Measure(width)
-        state.page:SetWidth(width); ClearLayout(state.tree); state.requiredContentWidth = 1
-        local y = LayoutNodes(state.tree, state.page, state, 0, -4)
-        HideUnused(state.tree)
-        state.page.settingsContentHeight = math.max(1, -y + 4)
-        return state.page.settingsContentHeight
-    end
-    local function Layout()
-        state.window = host.window or frame
-        local width, height = UI.GetFrameSpan(parent)
-        width, height = math.max(1, width), math.max(1, height)
-        frame:SetWidth(width); frame:SetHeight(height)
-        state.toolbar:ClearAllPoints(); state.toolbar:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -4)
-        state.toolbar:SetWidth(math.max(1, width - 16))
-        state.search:SetWidth(math.max(1, math.min(250, width - 16 - (state.reset and 66 or 0))))
-        CloseChoices(state.tree)
-        local fullWidth, viewportHeight = math.max(1, width - 16), math.max(1, height - 48)
-        local contentWidth, contentHeight, overflow, maximum = UI.ResolveScrollLayout(fullWidth, viewportHeight, 20, Measure)
-        state.viewportHeight, state.maximumScroll = viewportHeight, maximum
-        state.viewport.bootyScrollGutter = overflow and 20 or 0
-        state.viewport:ClearAllPoints(); state.viewport:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -40)
-        state.viewport:SetWidth(contentWidth); state.viewport:SetHeight(viewportHeight)
-        state.page:SetWidth(contentWidth); state.page:SetHeight(contentHeight)
-        if state.scrollBar then
-            state.scrollBar:ClearAllPoints(); state.scrollBar:SetPoint("TOPLEFT", frame, "TOPLEFT", contentWidth + 12, -56)
-            state.scrollBar:SetWidth(16); state.scrollBar:SetHeight(math.max(1, viewportHeight - 32))
-        end
-        UI.ApplyScrollRange(state.viewport, state.scrollBar, maximum)
-        state.RefreshEnabled()
-    end
     state.Reflow = function()
         if state.reflowBusy or not frame:IsVisible() then return end
         state.reflowBusy = true
-        local ok, failure = pcall(state.Layout or Layout)
+        local ok, failure = pcall(state.Layout)
         state.reflowBusy = nil
         if not ok then error(failure, 0) end
     end
-    state.search:SetScript("OnTextChanged", function()
-        Lib.Core.SettingsSearch.Apply(state.tree, this:GetText()); state.viewport:SetVerticalScroll(0); state.Reflow()
-    end)
     state.search:SetScript("OnEscapePressed", function() this:SetText(""); this:ClearFocus() end)
     if state.ProfileContext then
         state.reset = UI.CreateButton(state.toolbar, nil, "Reset", 58, 24); UI.StyleActionButton(state.reset)
@@ -838,10 +677,6 @@ function SettingsHost.CreatePanel(parent, product, host, options)
         end)
     end
     state.viewport:EnableMouseWheel(true)
-    state.viewport:SetScript("OnMouseWheel", function()
-        state.viewport:SetVerticalScroll(state.viewport:GetVerticalScroll() - (arg1 or 0) * 36)
-        UI.ApplyScrollRange(state.viewport, state.scrollBar, state.maximumScroll or 0)
-    end)
     local function Cleanup()
         CommitPending(state.tree); CloseChoices(state.tree); state.search:ClearFocus()
         CloseProfiles(state)
@@ -870,7 +705,7 @@ function SettingsHost.CreatePanel(parent, product, host, options)
     return state
 end
 
--- The feature-page header, tab strip and compact body follow Action Bars.
+-- Embedded hosts retain their public section selection and feature header.
 -- Domain schemas still own which settings and sections appear inside each tab.
 function SettingsHost.CreateTabbedPanel(parent,product,host,options)
     options=options or {}
@@ -921,7 +756,7 @@ local function LayoutNavigationField(node,page,state,x,y,width)
     local control,kind=node.control,node.field.type
     if kind=="heading" or kind=="status" or kind=="action" or node.preview or node.field.fullWidth then
         node.bootyWrapWidth=width
-        return LayoutField(node,page,x,y,kind=="action" and math.min(180,width) or width)
+        return LayoutSpecialField(node,page,x,y,kind=="action" and math.min(180,width) or width)
     end
     return UI.LayoutSettingsField(node,page,x,y,width)
 end
@@ -1115,23 +950,6 @@ function SettingsHost.Open(product, host, providers)
         if changed and not state.reflowBusy and not state.layingOut then state.Reflow() end
     end
     state.RefreshEnabled = function() RefreshNodes(state.tree); state.RefreshPreviews() end
-    state.Layout = function()
-        CloseChoices(state.tree); ClearLayout(state.tree)
-        if state.profileNode and state.profileNode.control and state.profileNode.control.panel then state.profileNode.control.panel:Hide() end
-        if state.reset then
-            state.search:SetWidth(math.max(70, math.min(250, state.window:GetWidth() - 16 - 66)))
-        end
-        local y = -4
-        state.requiredContentWidth = 1
-        y = LayoutNodes(state.tree, state.page, state, 0, y)
-        HideUnused(state.tree)
-        state.page.settingsContentHeight = math.max(1, -y + 4)
-        if not state.geometryOnly then state.RefreshEnabled() end
-        if not state.layingOut then
-            UI.Settings.UpdateScroll(state.viewport, state.page, state.page.settingsContentHeight)
-            ApplyFieldMinimum(state)
-        end
-    end
     state.Reflow = function()
         if state.window.minimized then return end
         if state.layingOut then return state.Layout() end
@@ -1206,10 +1024,6 @@ function SettingsHost.Open(product, host, providers)
     state.search = UI.CreateFramedEditBox(state.toolbar, nil, 250)
     state.search:SetPoint("LEFT", state.toolbar, "LEFT", 0, 0); state.search:SetHeight(24)
     UI.AttachTooltip(state.search, "Search settings", "Filter labels and their full section path. Open sections to inspect matching fields.")
-    state.search:SetScript("OnTextChanged", function()
-        Lib.Core.SettingsSearch.Apply(state.tree, this:GetText())
-        state.viewport:SetVerticalScroll(0); state.Reflow()
-    end)
     state.search:SetScript("OnEscapePressed", function() this:SetText(""); this:ClearFocus() end)
     if state.ProfileContext then
         state.reset = UI.CreateButton(state.toolbar, nil, "Reset", 58, 24)
@@ -1229,11 +1043,6 @@ function SettingsHost.Open(product, host, providers)
     state.scrollBar = getglobal(state.viewport:GetName() .. "ScrollBar")
     if state.scrollBar then UI.RegisterSkinnedScrollBar(state.scrollBar) end
     state.viewport:EnableMouseWheel(true)
-    state.viewport:SetScript("OnMouseWheel", function()
-        local maximum = math.max(0, state.page.settingsContentHeight - math.max(1, window:GetHeight() - 74))
-        state.viewport:SetVerticalScroll(state.viewport:GetVerticalScroll() - (arg1 or 0) * 36)
-        UI.ApplyScrollRange(state.viewport, state.scrollBar, maximum)
-    end)
     state.viewport:SetScript("OnHide", function()
         state.viewport:SetScript("OnUpdate", nil); state.resizeQueued = nil
         CommitPending(state.tree); CloseChoices(state.tree); state.search:ClearFocus()
