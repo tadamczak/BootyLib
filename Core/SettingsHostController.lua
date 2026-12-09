@@ -726,7 +726,7 @@ local function AddProfiles(state, product, providers)
     local function AddProfile(owner,api,caption)
         local node={key="profileControls",text="Current profile Load profile New profile Save Add Delete Export",profileControls=true,profileContext=api}
         if api==state.ProfileContext then state.profileNode=node end
-        if suite then table.insert(children,{key=caption,text=caption,expanded=false,children={node},icon=UI.GetProductIcon and UI.GetProductIcon(owner)})
+        if suite then table.insert(children,{key=caption,text=caption,productId=owner.id,expanded=false,children={node},icon=UI.GetProductIcon and UI.GetProductIcon(owner)})
         else table.insert(children,node) end
     end
     AddProfile(product,state.ProfileContext,suite and "BootySuite" or "General")
@@ -742,7 +742,8 @@ end
 
 -- Product pages share the same schema controls and profile transactions as the
 -- detached window. Their host owns geometry; only actual overflow adds a gutter.
-function SettingsHost.CreatePanel(parent, product, host)
+local AttachNavigation
+function SettingsHost.CreatePanel(parent, product, host, options)
     local frame = UI.CreateContainer(nil, parent); frame:SetAllPoints(parent); frame:Hide()
     local state = {frame = frame, host = host, ownerName = product.name .. "Options", window = host.window or frame, wrapFields = true}
     state.tree = SettingsHost.BuildTree({product}, false, product, true)
@@ -751,6 +752,17 @@ function SettingsHost.CreatePanel(parent, product, host)
         for _, child in ipairs(root.children or {}) do if child.key == "General" then child.expanded = true end end
     end
     AddProfiles(state, product, {product})
+    state.allTree,state.sections,state.selectionOrder=state.tree,{},{}
+    for _,root in ipairs(state.tree) do
+        if root.productId==product.id then
+            for _,section in ipairs(root.children) do state.sections[section.key]=section;table.insert(state.selectionOrder,section.key) end
+        else state.sections[root.key]=root;table.insert(state.selectionOrder,root.key) end
+    end
+    if options and options.prepareSections then options.prepareSections(state.sections) end
+    local function Reparent(nodes,owner)
+        for _,node in ipairs(nodes) do node.parent=owner;if node.children then Reparent(node.children,node) end end
+    end
+    Reparent(state.tree,nil);Lib.Core.SettingsSearch.Index(state.tree)
     state.toolbar = UI.CreateToolbarSurface(frame, false, true); state.toolbar:SetHeight(32)
     state.search = UI.CreateFramedEditBox(state.toolbar, nil, 250)
     state.search:SetPoint("LEFT", state.toolbar, "LEFT", 0, 0); state.search:SetHeight(24)
@@ -804,7 +816,7 @@ function SettingsHost.CreatePanel(parent, product, host)
     state.Reflow = function()
         if state.reflowBusy or not frame:IsVisible() then return end
         state.reflowBusy = true
-        local ok, failure = pcall(Layout)
+        local ok, failure = pcall(state.Layout or Layout)
         state.reflowBusy = nil
         if not ok then error(failure, 0) end
     end
@@ -843,7 +855,7 @@ function SettingsHost.CreatePanel(parent, product, host)
     end
     frame:SetScript("OnHide", Cleanup)
     function state:Show() frame:Show(); self.Reflow(); return true end
-    function state:Hide() frame:Hide(); Cleanup(); return true end
+    function state:Hide() Cleanup(); frame:Hide(); return true end
     function state:Refresh()
         if not frame:IsVisible() or self.reflowBusy then return true end
         -- A setting can refresh its product while a multi-select is still open.
@@ -854,6 +866,7 @@ function SettingsHost.CreatePanel(parent, product, host)
     end
     function state:OnResize() self.Reflow() end
     Lib.Core.SettingsSearch.Apply(state.tree, "")
+    AttachNavigation(state,product,host,frame,parent)
     return state
 end
 
@@ -865,44 +878,18 @@ function SettingsHost.CreateTabbedPanel(parent,product,host,options)
     local header=UI.CreateToolbarSurface(shell,false,true)
     local heading=UI.CreateHeading(header,product.name,2,"gold",UI.GetProductIcon(product))
     heading:SetPoint("LEFT",header,"LEFT",12,0);heading:SetHeight(24);heading:SetJustifyH("LEFT")
-    local navigation=UI.CreateToolbarSurface(shell,false,true)
     local body=UI.CreateContainer(nil,shell)
-    local state=SettingsHost.CreatePanel(body,product,host)
-    state.layoutHost=parent;state.allTree=state.tree;state.sections={};state.buttons={};state.selectionOrder={}
-    state.header,state.heading,state.navigation,state.navigationFrame=header,heading,navigation,navigation
+    local state=SettingsHost.CreatePanel(body,product,host,options)
+    state.layoutHost=parent;state.buttons={}
+    state.header,state.heading=header,heading
     state.sectionHeadingLevel=3
-    for _,root in ipairs(state.allTree) do
-        if root.productId==product.id then
-            for _,section in ipairs(root.children) do state.sections[section.key]=section;table.insert(state.selectionOrder,section.key) end
-        end
-    end
-    for _,root in ipairs(state.allTree) do
-        if root.productId~=product.id then state.sections[root.key]=root;table.insert(state.selectionOrder,root.key) end
-    end
-    if options.prepareSections then options.prepareSections(state.sections) end
-    Lib.Core.SettingsSearch.Index(state.allTree)
     local baseShow,baseHide,baseResize=state.Show,state.Hide,state.OnResize
-    local tabRow={}
     function state:SelectSection(key)
         local section=self.sections[key];if not section then return false end
-        if self.selectedSection~=key then
-            baseHide(self)
-            for _,node in ipairs(self.tree) do node.visible=false end
-            baseShow(self)
-            self.selectedSection=key;self.tree=section.children
-            Lib.Core.SettingsSearch.Apply(self.tree,"");self.search:SetText("")
-            for _,node in ipairs(self.tree) do if node.key=="General" then node.expanded=true end end
-            self.viewport:SetVerticalScroll(0)
-        end
-        for id,button in pairs(self.buttons) do UI.SetOpenButtonBorder(button,id==key,"bottom") end
-        self:OnResize();return true
-    end
-    for _,key in ipairs(state.selectionOrder) do
-        local id=key
-        local button=UI.CreateSelectionButton(navigation,nil,id,104,26)
-        button:SetScript("OnClick",function() state:SelectSection(id) end)
-        button.bootyTabWidth=math.max(82,math.ceil(button.label:GetStringWidth())+24)
-        state.buttons[id]=button;table.insert(tabRow,button)
+        self.navigation.SetQuery("");self.search:SetText("")
+        local selected=self.navigation.Select(section)
+        if selected then self.selectedSection=key;self.navigation.Expand(section) end
+        return selected
     end
     function state:OnResize()
         if not shell:IsVisible() then return end
@@ -910,21 +897,20 @@ function SettingsHost.CreateTabbedPanel(parent,product,host,options)
         shell:SetWidth(width);shell:SetHeight(height)
         header:ClearAllPoints();header:SetPoint("TOPLEFT",shell,"TOPLEFT",0,0);header:SetWidth(width);header:SetHeight(36)
         heading:SetWidth(math.max(1,width-24))
-        navigation:ClearAllPoints();navigation:SetPoint("TOPLEFT",shell,"TOPLEFT",0,-36);navigation:SetWidth(width)
-        for _,button in ipairs(tabRow) do button:SetWidth(math.min(button.bootyTabWidth,math.max(1,width-16))) end
-        local navigationHeight=UI.LayoutFlow(navigation,tabRow,8,8,math.max(1,width-16),6)+8
-        navigation:SetHeight(navigationHeight)
-        local top=36+navigationHeight+8
+        local top=36
         body:ClearAllPoints();body:SetPoint("TOPLEFT",shell,"TOPLEFT",0,-top)
         body:SetWidth(width);body:SetHeight(math.max(1,height-top))
         baseResize(self)
+        for id,section in pairs(self.sections) do self.buttons[id]=section.menuControl end
     end
     function state:Show()
         shell:Show()
-        if not self.selectedSection then return self:SelectSection(options.defaultSection or "General") end
-        self:OnResize();return baseShow(self)
+        self:OnResize();baseShow(self)
+        if not self.selectedSection then self:SelectSection(options.defaultSection or "General") end
+        self:OnResize();return true
     end
     function state:Hide() baseHide(self);shell:Hide();return true end
+    state:SelectSection(options.defaultSection or "General")
     shell:Hide();return state
 end
 
@@ -982,22 +968,37 @@ local function LayoutNavigationField(node,page,state,x,y,width)
     else
         control:SetWidth(math.min(240,available))
         if control.panel then
-            control.panel:SetWidth(math.max(180,control:GetWidth()))
-            for _,option in ipairs(control.panel.options) do option:SetWidth(math.max(166,control:GetWidth()-14)) end
+            if control.bootyDropdownText then control.bootyTextWidth=nil;UI.ReflowControlText(control) end
+            if control.panel.SetClampedToScreen then control.panel:SetClampedToScreen(true) end
+            local popupWidth=math.max(180,control:GetWidth())
+            local padding=kind=="multiselect" and 44 or 32
+            for _,option in ipairs(control.panel.options) do
+                if option.label then popupWidth=math.max(popupWidth,NaturalLabelWidth(option.label)+padding) end
+            end
+            popupWidth=math.min(popupWidth,math.max(1,UIParent:GetWidth()-16))
+            control.panel:SetWidth(popupWidth)
+            for _,option in ipairs(control.panel.options) do
+                option:SetWidth(math.max(1,popupWidth-14))
+                if option.label then option.label:SetWidth(math.max(1,popupWidth-padding)) end
+            end
         end
     end
     control:Show()
-    return math.max(labelHeight,top+control:GetHeight())+12
+    node.height=math.max(labelHeight,top+control:GetHeight())+12
+    return node.height
 end
 
-local function AttachNavigation(state,product,host)
+AttachNavigation=function(state,product,host,embedded,geometryOwner)
     state.wrapFields=true
-    UI.Window.SetProjectSurfaceOpacity(state.window,0.82,1)
-    UI.SetSurfaceTransparent(state.window.content,true)
-    UI.SetSurfaceHorizontalBorders(state.window.titleBar,false,true)
+    local surface=embedded or state.window.content
+    if not embedded then
+        UI.Window.SetProjectSurfaceOpacity(state.window,0.82,1)
+        UI.SetSurfaceTransparent(state.window.content,true)
+        UI.SetSurfaceHorizontalBorders(state.window.titleBar,false,true)
+    end
     local roots={}
     for _,root in ipairs(state.tree) do
-        if not host.integrated and root.productId==product.id then
+        if (embedded or not host.integrated) and root.productId==product.id then
             for _,node in ipairs(root.children) do table.insert(roots,node) end
         else table.insert(roots,root) end
     end
@@ -1006,12 +1007,18 @@ local function AttachNavigation(state,product,host)
         if state.profileConfirm then state.profileConfirm:Hide() end
         return true
     end
-    state.navigation=UI.CreateSettingsNavigation(state.window.content,roots,{
+    state.navigation=UI.CreateSettingsNavigation(surface,roots,{
         searchRoots=state.tree,identityPrefix=product.id..":",
         isEnabled=SettingsHost.IsNodeEnabled,beforeChange=Cleanup,
         getOffset=function() return state.viewport:GetVerticalScroll() end,
         setOffset=function(value) state.viewport:SetVerticalScroll(value) end,
         refresh=function() state.Reflow() end})
+    local refreshEnabled=state.RefreshEnabled
+    state.RefreshEnabled=function()
+        refreshEnabled();state.navigation.RefreshEnabled()
+        local selected=state.navigation.GetSelected()
+        if selected and not SettingsHost.IsNodeEnabled(selected) then state.Reflow() end
+    end
     state.pageTitle=UI.CreateHeading(state.toolbar,"",2,"gold")
     state.pageTitle:SetJustifyH("LEFT")
     UI.SetSurfaceHorizontalBorders(state.toolbar,false,false)
@@ -1072,10 +1079,21 @@ local function AttachNavigation(state,product,host)
         return state.page.settingsContentHeight
     end
     state.Layout=function()
-        if not state.window:IsVisible() then return end
-        local width,height=math.max(1,state.window:GetWidth()-8),math.max(1,state.window:GetHeight()-38)
+        if not (embedded or state.window):IsVisible() then return end
+        local width,height
+        if embedded then
+            state.window=host.window or embedded
+            width,height=UI.GetFrameSpan(geometryOwner)
+            width,height=math.max(1,width),math.max(1,height)
+            embedded:SetWidth(width);embedded:SetHeight(height)
+        else width,height=math.max(1,state.window:GetWidth()-8),math.max(1,state.window:GetHeight()-38) end
         local x,fullWidth,selected=state.navigation.Layout(width,height)
-        state.toolbar:ClearAllPoints();state.toolbar:SetPoint("TOPLEFT",state.window.content,"TOPLEFT",x,-8)
+        if embedded then
+            local section=selected
+            while section and state.sections[section.key]~=section do section=section.parent end
+            state.selectedSection=section and section.key or nil
+        end
+        state.toolbar:ClearAllPoints();state.toolbar:SetPoint("TOPLEFT",surface,"TOPLEFT",x,-8)
         state.toolbar:SetWidth(fullWidth);state.toolbar:SetHeight(64)
         state.search:ClearAllPoints();state.search:SetPoint("TOPRIGHT",state.toolbar,"TOPRIGHT",0,0)
         state.search:SetWidth(math.min(300,fullWidth))
@@ -1087,11 +1105,11 @@ local function AttachNavigation(state,product,host)
         local contentWidth,contentHeight,overflow,maximum=UI.ResolveScrollLayout(fullWidth,viewHeight,20,Measure)
         state.viewportHeight,state.maximumScroll=viewHeight,maximum
         state.viewport.bootyScrollGutter=overflow and 20 or 0
-        state.viewport:ClearAllPoints();state.viewport:SetPoint("TOPLEFT",state.window.content,"TOPLEFT",x,-76)
+        state.viewport:ClearAllPoints();state.viewport:SetPoint("TOPLEFT",surface,"TOPLEFT",x,-76)
         state.viewport:SetWidth(contentWidth);state.viewport:SetHeight(viewHeight)
         state.page:SetWidth(contentWidth);state.page:SetHeight(contentHeight)
         if state.scrollBar then
-            state.scrollBar:ClearAllPoints();state.scrollBar:SetPoint("TOPLEFT",state.window.content,"TOPLEFT",x+contentWidth+4,-92)
+            state.scrollBar:ClearAllPoints();state.scrollBar:SetPoint("TOPLEFT",surface,"TOPLEFT",x+contentWidth+4,-92)
             state.scrollBar:SetWidth(16);state.scrollBar:SetHeight(math.max(1,viewHeight-32))
         end
         UI.ApplyScrollRange(state.viewport,state.scrollBar,maximum)
@@ -1111,17 +1129,18 @@ local function AttachNavigation(state,product,host)
     end)
     -- Refuse the close before native Hide commits visibility. The native OnHide
     -- path also restores the window when an external caller bypasses this port.
-    local hide=state.window.Hide
-    state.window.Hide=function(window) Cleanup();return hide(window) end
-    local minimize=state.window.minimizeButton
+    local closeOwner=embedded or state.window
+    local hide=closeOwner.Hide
+    closeOwner.Hide=function(window) Cleanup();return hide(window) end
+    local minimize=not embedded and state.window.minimizeButton
     if minimize then
         local minimizeClick=minimize:GetScript("OnClick")
         minimize:SetScript("OnClick",function() Cleanup();return minimizeClick() end)
     end
-    local onHide=state.window:GetScript("OnHide")
-    state.window:SetScript("OnHide",function()
+    local onHide=closeOwner:GetScript("OnHide")
+    closeOwner:SetScript("OnHide",function()
         local ok,failure=pcall(function() Cleanup();if onHide then onHide() end end)
-        if not ok then state.window:Show();error(failure,0) end
+        if not ok then closeOwner:Show();error(failure,0) end
     end)
 end
 
@@ -1253,7 +1272,7 @@ function SettingsHost.Open(product, host, providers)
     if state.ProfileContext then
         state.reset = UI.CreateButton(state.toolbar, nil, "Reset", 58, 24)
         UI.StyleActionButton(state.reset); state.reset:SetPoint("RIGHT", state.toolbar, "RIGHT", 0, 0)
-        UI.AttachTooltip(state.reset, "Reset settings to defaults", "Reset only preferences for the addons shown in this window. Saved raids, loot and guild data are retained.")
+        UI.AttachTooltip(state.reset, "Reset settings to defaults", "Reset preferences in this profile context, including options outside the current page or search. Saved raids, loot and guild data are retained.")
         state.reset:SetScript("OnClick", function()
             CommitPending(state.tree)
             Confirm(state, "Reset settings", "Reset these settings to defaults? Saved raids, loot and guild data are retained.", "Reset", function()

@@ -87,6 +87,18 @@ function UI.CreateSettingsNavigation(parent, roots, options)
         expanded[node.navigationId] = not Expanded(node)
         options.refresh(); return true
     end
+    function api.Expand(node)
+        if not Enabled(node) or not HasChildren(node) then return false end
+        expanded[node.navigationId]=true;options.refresh();return true
+    end
+    local function RefreshRow(row)
+        local enabled=Enabled(row.node)
+        if enabled then row:Enable();row.toggle:Enable() else row:Disable();row.toggle:Disable() end
+        row:SetAlpha(enabled and 1 or 0.42)
+        local color=enabled and (row.depth==0 or HasChildren(row.node)) and UI.TextColors.gold or enabled and UI.TextColors.white or UI.TextColors.gray
+        row.label:SetTextColor(unpack(color))
+    end
+    function api.RefreshEnabled() for _,row in pairs(rows) do RefreshRow(row) end end
     function api.SetQuery(value)
         value = BootyLib.Core.SettingsSearch.Normalize(value)
         if value == query then return true end
@@ -112,6 +124,7 @@ function UI.CreateSettingsNavigation(parent, roots, options)
     end
     local function CreateRow(node)
         local row=UI.CreateControl(nil,page)
+        row.node=node
         row.label=UI.CreateComponentLabel(row,node.text,"gold")
         row.label:SetJustifyH("LEFT");row.label:SetJustifyV("MIDDLE")
         local font,size=row.label:GetFont();row.label:SetFont(font,size,"")
@@ -146,8 +159,7 @@ function UI.CreateSettingsNavigation(parent, roots, options)
                     row:SetWidth(width);row:SetHeight(height)
                     row.label:ClearAllPoints();row.label:SetPoint("LEFT",row,"LEFT",inset,0);row.label:SetHeight(height)
                     row.fill:SetTexture(0,0,0,depth==0 and 0.22 or 0)
-                    local color=Enabled(node) and (depth==0 or children) and UI.TextColors.gold or Enabled(node) and UI.TextColors.white or UI.TextColors.gray
-                    row.label:SetTextColor(unpack(color))
+                    row.depth=depth;RefreshRow(row)
                     if selected==node then row.selection:Show() else row.selection:Hide() end
                     if children then row.toggle:Show();row.indicator:SetText(Expanded(node) and "-" or "+") else row.toggle:Hide() end
                     row:Show();y=y+height

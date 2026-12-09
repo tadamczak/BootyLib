@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0-dev.2 — 2026-12-09
+
+- Extend the shared Settings page menu to embedded Frame and Focus options, retaining their own views and profiles.
+- Preserve pending edits before section changes and keep narrow dropdown choices readable.
+- Distinguish identically named addon profiles and refresh disabled navigation branches.
+
 ## 1.1.0-dev.1 — 2026-12-09
 
 - Add left-hand page navigation to Raider and Suite Settings with independent scrolling, compact fields and retained profile/reset scope.
