@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.5 — 2026-12-10
+
+- Declare verified profiling call signatures for safe BootyProfiler timing and heap attribution; gameplay behavior is unchanged.
+
 ## 1.1.0-dev.4 — 2026-12-09
 
 - Remove the unused Settings renderer after migrating every supported host; preserve existing field and profile contracts.
