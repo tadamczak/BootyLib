@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.9 — 2026-12-11
+
+- Make the Settings window and its embedded menus and pages opaque.
+
 ## 1.1.0-dev.8 — 2026-12-11
 
 - List addon Settings alphabetically after Profile and reuse the dark Octo Shop panel texture where the client supplies it.

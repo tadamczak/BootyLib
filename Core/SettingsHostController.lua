@@ -776,7 +776,6 @@ AttachNavigation=function(state,product,host,embedded,geometryOwner)
     local surface = embedded
     local headerSeparatorHeight = 0
     if not embedded then
-        UI.Window.SetProjectSurfaceOpacity(state.window,0.82,1)
         -- Window.Create already applies the shared joined top edge to content.
         -- Mount Settings below that strip so the first menu row cannot cover it.
         headerSeparatorHeight = 6

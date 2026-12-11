@@ -23,15 +23,13 @@ local function CreatePageBackground(parent)
     if getglobal("ShopFrameBackground1") and getglobal("ShopFrameBackground2") then
         left:SetTexture("Interface\\ShopFrame\\bg1")
         left:SetTexCoord(232 / 512, 1, 76 / 512, 424 / 512)
-        left:SetAlpha(0.68)
         local right = UI.CreateTexture(parent, nil, "BACKGROUND")
         right:SetTexture("Interface\\ShopFrame\\bg2")
         right:SetTexCoord(0, 172 / 512, 76 / 512, 424 / 512)
-        right:SetAlpha(0.68)
         right:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
         return left, right
     end
-    left:SetTexture(0.025, 0.022, 0.018, 0.68)
+    left:SetTexture(0.025, 0.022, 0.018, 1)
     return left
 end
 
@@ -48,6 +46,9 @@ function UI.CreateSettingsNavigation(parent, roots, options)
     local page = UI.CreateContainer(nil, viewport)
     page.bootyTextSizeDelta = -2; page:SetWidth(1); page:SetHeight(1)
     viewport:SetScrollChild(page)
+    local menuFill = UI.CreateTexture(parent, nil, "BACKGROUND")
+    menuFill:SetTexture(0.025, 0.022, 0.018, 1)
+    menuFill:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
     local contentFill, continuation = CreatePageBackground(parent)
     local divider = UI.CreateTexture(parent, nil, "ARTWORK")
     divider:SetTexture(0.35, 0.35, 0.32, 0.55); divider:SetWidth(1)
@@ -305,6 +306,7 @@ function UI.CreateSettingsNavigation(parent, roots, options)
         if bar then UI.LayoutSettingsScrollBar(bar, parent, contentWidth + 3, -12, math.max(1, height - 24)) end
         UI.ApplyScrollRange(viewport,bar,maximum)
         divider:ClearAllPoints();divider:SetPoint("TOPLEFT",parent,"TOPLEFT",menuWidth,0);divider:SetHeight(height)
+        menuFill:SetWidth(menuWidth + 1);menuFill:SetHeight(height)
         contentFill:ClearAllPoints();contentFill:SetPoint("TOPLEFT",parent,"TOPLEFT",menuWidth+1,0)
         local backgroundWidth = math.max(1, width - menuWidth - 1)
         local leftWidth = continuation and backgroundWidth * (280 / 452) or backgroundWidth
