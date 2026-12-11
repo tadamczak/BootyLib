@@ -29,7 +29,7 @@ function UI.CreateSettingsNavigation(parent, roots, options)
     page.bootyTextSizeDelta = -2; page:SetWidth(1); page:SetHeight(1)
     viewport:SetScrollChild(page)
     local contentFill = UI.CreateTexture(parent, nil, "BACKGROUND")
-    contentFill:SetTexture(0.025, 0.022, 0.018, 1)
+    contentFill:SetTexture(0.025, 0.022, 0.018, 0.68)
     local divider = UI.CreateTexture(parent, nil, "ARTWORK")
     divider:SetTexture(0.35, 0.35, 0.32, 0.55); divider:SetWidth(1)
     local maximum = 0
@@ -169,6 +169,15 @@ function UI.CreateSettingsNavigation(parent, roots, options)
         return SelectPage(node, HasChildren(node))
     end
     local function ToggleRow() return api.Toggle(this.node) end
+    local function CreateRowAccent(row, alpha)
+        local texture = UI.CreateTexture(row, nil, "ARTWORK")
+        texture:SetAllPoints(row)
+        texture:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+        texture:SetVertexColor(0.75, 0.61, 0.32)
+        texture:SetBlendMode("ADD")
+        texture:SetAlpha(alpha)
+        return texture
+    end
     local function CreateRow(node)
         local row=UI.CreateControl(nil,page)
         row.node=node
@@ -176,12 +185,9 @@ function UI.CreateSettingsNavigation(parent, roots, options)
         row.label:SetJustifyH("LEFT");row.label:SetJustifyV("MIDDLE")
         local font,size=row.label:GetFont();row.label:SetFont(font,size,"")
         row.fill=UI.CreateTexture(row,nil,"BACKGROUND");row.fill:SetAllPoints(row)
-        row.selection=UI.CreateTexture(row,nil,"ARTWORK");row.selection:SetAllPoints(row)
-        row.selection:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-        row.selection:SetVertexColor(0.5,0.42,0.22);row.selection:SetAlpha(0.32)
-        row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight","ADD")
-        local highlight=row.GetHighlightTexture and row:GetHighlightTexture()
-        if highlight then highlight:SetAlpha(0.20) end
+        -- Compare the two states using the same artwork, tint and blending.
+        row.selection = CreateRowAccent(row, 0.46)
+        row:SetHighlightTexture(CreateRowAccent(row, 0.17), "ADD")
         row.toggle=UI.CreateControl(nil,row);row.toggle:SetWidth(toggleWidth)
         row.toggle.node=node
         row.toggle:SetPoint("TOPRIGHT",row,"TOPRIGHT",-rowPadding,0)

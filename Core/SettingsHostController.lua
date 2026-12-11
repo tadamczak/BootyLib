@@ -767,11 +767,16 @@ end
 
 AttachNavigation=function(state,product,host,embedded,geometryOwner)
     state.wrapFields=true
-    local surface=embedded or state.window.content
+    local surface = embedded
+    local headerSeparatorHeight = 0
     if not embedded then
         UI.Window.SetProjectSurfaceOpacity(state.window,0.82,1)
-        UI.SetSurfaceTransparent(state.window.content,true)
-        UI.SetSurfaceHorizontalBorders(state.window.titleBar,false,true)
+        -- Window.Create already applies the shared joined top edge to content.
+        -- Mount Settings below that strip so the first menu row cannot cover it.
+        headerSeparatorHeight = 6
+        surface = UI.CreateContainer(nil, state.window.content)
+        surface:SetPoint("TOPLEFT", state.window.content, "TOPLEFT", 0, -headerSeparatorHeight)
+        surface:SetPoint("BOTTOMRIGHT", state.window.content, "BOTTOMRIGHT", 0, 0)
     end
     local roots={}
     for _,root in ipairs(state.tree) do
@@ -841,7 +846,7 @@ AttachNavigation=function(state,product,host,embedded,geometryOwner)
             width,height=UI.GetFrameSpan(geometryOwner)
             width,height=math.max(1,width),math.max(1,height)
             embedded:SetWidth(width);embedded:SetHeight(height)
-        else width,height=math.max(1,state.window:GetWidth()-8),math.max(1,state.window:GetHeight()-38) end
+        else width,height=math.max(1,state.window:GetWidth()-8),math.max(1,state.window:GetHeight()-38-headerSeparatorHeight) end
         local x,fullWidth,selected=state.navigation.Layout(width,height)
         if embedded then
             local section=selected

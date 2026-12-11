@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.7 — 2026-12-11
+
+- Make selection stronger than hover, restore the Settings header divider and let the backdrop show slightly through the selected page.
+
 ## 1.1.0-dev.6 — 2026-12-11
 
 - Fit Settings navigation to its captions and open or close branches by clicking their rows.
