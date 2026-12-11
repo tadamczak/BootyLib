@@ -78,6 +78,7 @@ Public.CreateScrollFrame = Internal.CreateScrollFrame
 Public.LayoutSettingsField = Internal.LayoutSettingsField
 Public.CreateSettingsNavigation = Internal.CreateSettingsNavigation
 Public.CreateSettingsSection = Internal.CreateSettingsSection
+Public.CreateSettingsContent = Internal.CreateSettingsContent
 Public.CreateSearchBox = Internal.CreateSearchBox
 Public.CreateSelectionButton = Internal.CreateSelectionButton
 Public.CreateSettingsButton = Internal.CreateSettingsButton

@@ -2,7 +2,7 @@
 ## Title: BootyLib
 ## Notes: Shared UI and integration library for Booty addons.
 ## Author: Mukla
-## Version: 1.1.0-dev.12
+## Version: 1.1.0-dev.13
 ## SavedVariables: BootyLibDB
 
 Core\Bootstrap.lua
@@ -32,6 +32,7 @@ UI\Components\TableComponent.lua
 UI\Components\FilterPanelComponent.lua
 UI\Components\SettingsControlsComponent.lua
 UI\Components\SettingsNavigationComponent.lua
+UI\Components\SettingsContentComponent.lua
 UI\Components\SettingsFieldComponent.lua
 UI\Components\WindowComponent.lua
 UI\Components\CascadingMenuComponent.lua

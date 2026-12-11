@@ -53,6 +53,16 @@ function SettingsHost.BuildTree(providers, integrated, product, includeViewSetti
                 local _,node=AddPath(roots,path,rootProvider)
                 node.enabled,node.db=group.enabled,schema.db
             end
+            for _,page in ipairs(schema.pages or {}) do
+                if not page.integratedOnly or integrated then
+                    assert(type(schema.CreatePageView) == "function", "Settings pages require CreatePageView.")
+                    local path = {caption}
+                    for _,part in ipairs(page.path) do table.insert(path, part) end
+                    local _,node = AddPath(roots,path,rootProvider)
+                    node.contentPage = {provider = provider, create = schema.CreatePageView, value = page.value}
+                    node.enabled,node.db = page.enabled,schema.db
+                end
+            end
             for _,root in ipairs(roots) do
                 if root.productId == rootProvider.id then
                     local rootView = rootProvider.views and rootProvider.views[1]
@@ -795,6 +805,10 @@ AttachNavigation=function(state,product,host,embedded,geometryOwner)
         else table.insert(roots,root) end
     end
     local function Cleanup()
+        if state.content then
+            local ok,reason = state.content:Hide()
+            if ok == false then error(reason or "Settings page cleanup refused.",0) end
+        end
         CommitPending(state.tree);CloseChoices(state.tree);CloseProfiles(state)
         if state.profileConfirm then state.profileConfirm:Hide() end
         return true
@@ -866,13 +880,14 @@ AttachNavigation=function(state,product,host,embedded,geometryOwner)
         state.toolbar:SetHeight(28)
         local gap = 6
         local searchWidth = math.min(300, math.max(45, math.floor(fullWidth * 0.34)))
-        local resetWidth = state.reset and (fullWidth < 220 and 45 or 58) or 0
+        local showReset = state.reset and not (selected and selected.contentPage)
+        local resetWidth = showReset and (fullWidth < 220 and 45 or 58) or 0
         state.search:ClearAllPoints()
         state.search:SetPoint("RIGHT",state.toolbar,"RIGHT",0,0)
         state.search:SetWidth(searchWidth)
         state.pageTitle:ClearAllPoints()
         state.pageTitle:SetPoint("LEFT",state.toolbar,"LEFT",0,0)
-        state.pageTitle:SetWidth(math.max(1, fullWidth - searchWidth - resetWidth - gap * (state.reset and 2 or 1)))
+        state.pageTitle:SetWidth(math.max(1, fullWidth - searchWidth - resetWidth - gap * (showReset and 2 or 1)))
         state.pageTitle:SetHeight(26)
         state.pageTitle:SetText(selected and (selected.navigationText or selected.text) or "No matching settings")
         if state.reset then
@@ -881,6 +896,21 @@ AttachNavigation=function(state,product,host,embedded,geometryOwner)
             state.reset:SetWidth(resetWidth)
         end
         local viewHeight=math.max(1,height-38)
+        if selected and selected.contentPage then
+            if not state.content then state.content=UI.CreateSettingsContent(surface,{window=state.window,Print=host.Print}) end
+            state.content:Layout(x,-34,fullWidth,viewHeight)
+            state.viewport:Hide();state.scrollBar:Hide()
+            if state.reset then state.reset:Hide() end
+            local ok,reason=state.content:Show(selected)
+            if ok==false then error(reason or "Settings page could not be shown.",0) end
+            return
+        end
+        if state.content then
+            local hidden,reason=state.content:Hide()
+            if hidden==false then error(reason or "Settings page cleanup refused.",0) end
+        end
+        state.viewport:Show()
+        if state.reset then state.reset:Show() end
         local gutter = UI.SettingsScrollGutter
         local contentWidth,contentHeight,overflow,maximum=UI.ResolveScrollLayout(fullWidth,viewHeight,gutter,Measure)
         state.viewportHeight,state.maximumScroll=viewHeight,maximum

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.13 — 2026-12-11
+
+- Host lazily created product configuration pages inside shared Settings while preserving product-owned controls, transactions and cleanup.
+
 ## 1.1.0-dev.12 — 2026-12-11
 
 - Show the full Settings stone wall at a smaller, proportional size over the opaque background.

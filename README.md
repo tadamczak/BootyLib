@@ -22,10 +22,11 @@ Shared library for **Booty addons** on **WoW 1.12**.
 - Restart WoW after updating.
 
 Configure each addon through its **Settings** gear.
+Supported addons can also show their full configuration pages inside BootySuite Settings, even while their main menu entry is hidden.
 
 Booty Settings use a left-hand page menu. Click a branch to expand or collapse
 its pages, then click a page to edit its options. The page title, Reset and
-search share a row. Search filters option names and section paths. Clearing it
+search share a row. Search filters option names and section paths; full addon configuration pages are found by their page names. Clearing it
 restores the prior page. In the combined Settings, Profile comes first and the addon pages follow alphabetically. The toolbar
 Reset applies to the addon or Suite context. A section's own Reset applies only
 to that section.
