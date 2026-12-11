@@ -1,7 +1,11 @@
 local UI = BootyLib.UI.Internal
 local serial = 0
 local rowPadding, rowIndent, toggleWidth, toggleGap = 10, 10, 14, 4
-local wallLeft, wallRight, wallTop, wallBottom = 2, 320, 2, 254
+local wallBackdrop = {
+    bgFile = "Interface\\AddOns\\BootyLib\\Textures\\SettingsStoneWall.tga",
+    tile = true,
+    tileSize = 384,
+}
 
 function UI.CreateSettingsSection(parent,text,onToggle)
     local row=UI.CreateControl(nil,parent);row:SetHeight(26)
@@ -15,15 +19,6 @@ function UI.CreateSettingsSection(parent,text,onToggle)
     function row:SetExpanded(expanded) self.indicator:SetText(expanded and "-" or "+") end
     row:SetScript("OnClick",onToggle)
     return row
-end
-
-local function CreatePageWall(parent)
-    -- The atlas has unused pixels outside the original Group Finder wall.
-    if not getglobal("LFTFrame") then return end
-    local image = UI.CreateAspectImage(parent, "Interface\\FrameXML\\LFT\\images\\ui-lfg-background-dungeonwall",
-        (wallRight - wallLeft) / (wallBottom - wallTop), 1, nil, "BORDER")
-    image:SetTexCoord(wallLeft / 512, wallRight / 512, wallTop / 256, wallBottom / 256)
-    return image
 end
 
 -- Settings-only navigation. The host supplies commit/cleanup and field rendering;
@@ -42,9 +37,10 @@ function UI.CreateSettingsNavigation(parent, roots, options)
     local menuFill = UI.CreateTexture(parent, nil, "BACKGROUND")
     menuFill:SetTexture(0.025, 0.022, 0.018, 1)
     menuFill:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
-    local contentFill = UI.CreateTexture(parent, nil, "BACKGROUND")
-    contentFill:SetTexture(0.025, 0.022, 0.018, 1)
-    local wallImage = CreatePageWall(parent)
+    local contentFill = UI.CreateContainer(nil, parent)
+    contentFill:SetFrameLevel(parent:GetFrameLevel())
+    contentFill:SetBackdrop(wallBackdrop)
+    contentFill:SetBackdropColor(1, 1, 1, 1)
     local divider = UI.CreateTexture(parent, nil, "ARTWORK")
     divider:SetTexture(0.35, 0.35, 0.32, 0.55); divider:SetWidth(1)
     local maximum = 0
@@ -305,11 +301,6 @@ function UI.CreateSettingsNavigation(parent, roots, options)
         contentFill:ClearAllPoints();contentFill:SetPoint("TOPLEFT",parent,"TOPLEFT",menuWidth+1,0)
         local backgroundWidth = math.max(1, width - menuWidth - 1)
         contentFill:SetWidth(backgroundWidth);contentFill:SetHeight(height)
-        if wallImage then
-            -- Cap the image at its original size so the bricks stay small.
-            UI.LayoutAspectImage(wallImage, parent, math.min(backgroundWidth, wallRight - wallLeft), height,
-                "TOPLEFT", menuWidth + 1 + backgroundWidth / 2, -height / 2)
-        end
         return menuWidth+12,math.max(1,width-menuWidth-20),selected
     end
     viewport:EnableMouseWheel(true)

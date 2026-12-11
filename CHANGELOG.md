@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.14 — 2026-12-11
+
+- Fill the Settings pane with a continuous stone wall at a fixed brick scale.
+
 ## 1.1.0-dev.13 — 2026-12-11
 
 - Host lazily created product configuration pages inside shared Settings while preserving product-owned controls, transactions and cleanup.
