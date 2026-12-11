@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.16 — 2026-12-11
+
+- Slightly darken the Settings wall and shorten the left and right fades to black.
+
 ## 1.1.0-dev.15 — 2026-12-11
 
 - Keep the stone wall behind Settings controls and dim its edges for readability.
