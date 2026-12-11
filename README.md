@@ -29,8 +29,7 @@ search share a row. Search filters option names and section paths. Clearing it
 restores the prior page. In the combined Settings, Profile comes first and the addon pages follow alphabetically. The toolbar
 Reset applies to the addon or Suite context. A section's own Reset applies only
 to that section.
-Settings use an opaque background, with the Octo Shop texture on clients
-that provide it.
+Settings pages use the Group Finder stone texture on clients that provide it.
 
 In BootySuite, the shared interface skin is under **Settings → BootySuite → General**.
 

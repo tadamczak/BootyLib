@@ -17,20 +17,16 @@ function UI.CreateSettingsSection(parent,text,onToggle)
 end
 
 local function CreatePageBackground(parent)
-    local left = UI.CreateTexture(parent, nil, "BACKGROUND")
-    -- FrameXML defines these resources even while the Octo Shop stays hidden.
-    -- Crop the interior only; the Booty window owns its frame and separator.
-    if getglobal("ShopFrameBackground1") and getglobal("ShopFrameBackground2") then
-        left:SetTexture("Interface\\ShopFrame\\bg1")
-        left:SetTexCoord(232 / 512, 1, 76 / 512, 424 / 512)
-        local right = UI.CreateTexture(parent, nil, "BACKGROUND")
-        right:SetTexture("Interface\\ShopFrame\\bg2")
-        right:SetTexCoord(0, 172 / 512, 76 / 512, 424 / 512)
-        right:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
-        return left, right
+    local background = UI.CreateTexture(parent, nil, "BACKGROUND")
+    -- FrameXML creates the hidden Group Finder at login. Crop its wall atlas
+    -- to the painted interior, removing the unused right side and thin edges.
+    if getglobal("LFTFrame") then
+        background:SetTexture("Interface\\FrameXML\\LFT\\images\\ui-lfg-background-dungeonwall")
+        background:SetTexCoord(2 / 512, 320 / 512, 2 / 256, 254 / 256)
+    else
+        background:SetTexture(0.025, 0.022, 0.018, 1)
     end
-    left:SetTexture(0.025, 0.022, 0.018, 1)
-    return left
+    return background
 end
 
 -- Settings-only navigation. The host supplies commit/cleanup and field rendering;
@@ -49,7 +45,7 @@ function UI.CreateSettingsNavigation(parent, roots, options)
     local menuFill = UI.CreateTexture(parent, nil, "BACKGROUND")
     menuFill:SetTexture(0.025, 0.022, 0.018, 1)
     menuFill:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
-    local contentFill, continuation = CreatePageBackground(parent)
+    local contentFill = CreatePageBackground(parent)
     local divider = UI.CreateTexture(parent, nil, "ARTWORK")
     divider:SetTexture(0.35, 0.35, 0.32, 0.55); divider:SetWidth(1)
     local maximum = 0
@@ -308,13 +304,7 @@ function UI.CreateSettingsNavigation(parent, roots, options)
         divider:ClearAllPoints();divider:SetPoint("TOPLEFT",parent,"TOPLEFT",menuWidth,0);divider:SetHeight(height)
         menuFill:SetWidth(menuWidth + 1);menuFill:SetHeight(height)
         contentFill:ClearAllPoints();contentFill:SetPoint("TOPLEFT",parent,"TOPLEFT",menuWidth+1,0)
-        local backgroundWidth = math.max(1, width - menuWidth - 1)
-        local leftWidth = continuation and backgroundWidth * (280 / 452) or backgroundWidth
-        contentFill:SetWidth(leftWidth);contentFill:SetHeight(height)
-        if continuation then
-            continuation:SetWidth(backgroundWidth - leftWidth)
-            continuation:SetHeight(height)
-        end
+        contentFill:SetWidth(math.max(1, width - menuWidth - 1));contentFill:SetHeight(height)
         return menuWidth+12,math.max(1,width-menuWidth-20),selected
     end
     viewport:EnableMouseWheel(true)

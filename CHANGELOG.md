@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.10 — 2026-12-11
+
+- Use the Group Finder stone wall as the opaque Settings page background.
+
 ## 1.1.0-dev.9 — 2026-12-11
 
 - Make the Settings window and its embedded menus and pages opaque.
