@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.12 — 2026-12-11
+
+- Show the full Settings stone wall at a smaller, proportional size over the opaque background.
+
 ## 1.1.0-dev.11 — 2026-12-11
 
 - Preserve the proportions of the Settings stone texture when the window is resized.

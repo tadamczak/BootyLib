@@ -1192,16 +1192,16 @@ function UI.SetActionButtonIcon(button,key,trailing)
     end
 end
 
-function UI.CreateAspectImage(parent,path,aspect,alpha,uvBottom)
-    local image=UI.CreateTexture(parent,nil,"BACKGROUND")
+function UI.CreateAspectImage(parent,path,aspect,alpha,uvBottom,layer)
+    local image=UI.CreateTexture(parent,nil,layer or "BACKGROUND")
     image:SetTexture(path);image:SetTexCoord(0,1,0,uvBottom or 1);image:SetAlpha(alpha or 1)
     image.bootyImageAspect=aspect
     return image
 end
 
-function UI.LayoutAspectImage(image,parent,width,height)
+function UI.LayoutAspectImage(image,parent,width,height,relativePoint,x,y)
     local resolvedWidth=math.min(math.max(1,width),math.max(1,height)*image.bootyImageAspect)
-    image:ClearAllPoints();image:SetPoint("CENTER",parent,"CENTER",0,0)
+    image:ClearAllPoints();image:SetPoint("CENTER",parent,relativePoint or "CENTER",x or 0,y or 0)
     image:SetWidth(resolvedWidth);image:SetHeight(resolvedWidth/image.bootyImageAspect)
 end
 

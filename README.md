@@ -30,7 +30,7 @@ restores the prior page. In the combined Settings, Profile comes first and the a
 Reset applies to the addon or Suite context. A section's own Reset applies only
 to that section.
 Settings pages use the Group Finder stone texture on clients that provide it.
-The texture fills the page and keeps its proportions as you resize the window.
+The entire painted texture stays centered and scales down to fit smaller windows.
 
 In BootySuite, the shared interface skin is under **Settings → BootySuite → General**.
 

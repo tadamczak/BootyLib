@@ -17,16 +17,13 @@ function UI.CreateSettingsSection(parent,text,onToggle)
     return row
 end
 
-local function CreatePageBackground(parent)
-    -- FrameXML creates the hidden Group Finder at login. Crop its wall atlas
-    -- to the painted interior, removing the unused right side and thin edges.
-    if getglobal("LFTFrame") then
-        return UI.CreateAspectImage(parent, "Interface\\FrameXML\\LFT\\images\\ui-lfg-background-dungeonwall",
-            (wallRight - wallLeft) / (wallBottom - wallTop))
-    end
-    local background = UI.CreateTexture(parent, nil, "BACKGROUND")
-    background:SetTexture(0.025, 0.022, 0.018, 1)
-    return background
+local function CreatePageWall(parent)
+    -- The atlas has unused pixels outside the original Group Finder wall.
+    if not getglobal("LFTFrame") then return end
+    local image = UI.CreateAspectImage(parent, "Interface\\FrameXML\\LFT\\images\\ui-lfg-background-dungeonwall",
+        (wallRight - wallLeft) / (wallBottom - wallTop), 1, nil, "BORDER")
+    image:SetTexCoord(wallLeft / 512, wallRight / 512, wallTop / 256, wallBottom / 256)
+    return image
 end
 
 -- Settings-only navigation. The host supplies commit/cleanup and field rendering;
@@ -45,7 +42,9 @@ function UI.CreateSettingsNavigation(parent, roots, options)
     local menuFill = UI.CreateTexture(parent, nil, "BACKGROUND")
     menuFill:SetTexture(0.025, 0.022, 0.018, 1)
     menuFill:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
-    local contentFill = CreatePageBackground(parent)
+    local contentFill = UI.CreateTexture(parent, nil, "BACKGROUND")
+    contentFill:SetTexture(0.025, 0.022, 0.018, 1)
+    local wallImage = CreatePageWall(parent)
     local divider = UI.CreateTexture(parent, nil, "ARTWORK")
     divider:SetTexture(0.35, 0.35, 0.32, 0.55); divider:SetWidth(1)
     local maximum = 0
@@ -306,9 +305,10 @@ function UI.CreateSettingsNavigation(parent, roots, options)
         contentFill:ClearAllPoints();contentFill:SetPoint("TOPLEFT",parent,"TOPLEFT",menuWidth+1,0)
         local backgroundWidth = math.max(1, width - menuWidth - 1)
         contentFill:SetWidth(backgroundWidth);contentFill:SetHeight(height)
-        if contentFill.bootyImageAspect then
-            UI.SetAspectCoverTexCoord(contentFill, backgroundWidth, height, wallLeft / 512,
-                wallRight / 512, wallTop / 256, wallBottom / 256)
+        if wallImage then
+            -- Cap the image at its original size so the bricks stay small.
+            UI.LayoutAspectImage(wallImage, parent, math.min(backgroundWidth, wallRight - wallLeft), height,
+                "TOPLEFT", menuWidth + 1 + backgroundWidth / 2, -height / 2)
         end
         return menuWidth+12,math.max(1,width-menuWidth-20),selected
     end
