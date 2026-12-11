@@ -519,13 +519,14 @@ local function UpdateSettingsScroll(viewport, page, pageHeight)
 
     end
     page.bootyRequestedHeight = pageHeight
-    local width, contentHeight, overflow, maximum = UI.ResolveScrollLayout(fullWidth, height, 20, MeasureSettingsWidth, page)
+    local gutter = UI.ScrollGutter
+    local width, contentHeight, overflow, maximum = UI.ResolveScrollLayout(fullWidth, height, gutter, MeasureSettingsWidth, page)
     if anchor then
         viewport:ClearAllPoints(); viewport:SetPoint("TOPLEFT", anchor, "TOPLEFT", 4, -(viewport.bootyScrollTop or 4))
-        viewport:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", overflow and -24 or -4, 4)
+        viewport:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -4 - (overflow and gutter or 0), 4)
     end
     page:SetHeight(contentHeight)
-    viewport.bootyScrollGutter = overflow and 20 or 0
+    viewport.bootyScrollGutter = overflow and gutter or 0
     if viewport.UpdateScrollChildRect then viewport:UpdateScrollChildRect() end
     UI.ApplyScrollRange(viewport, getglobal(viewport:GetName() .. "ScrollBar"), maximum)
 end

@@ -61,7 +61,13 @@ function SettingsHost.BuildTree(providers, integrated, product, includeViewSetti
             end
         end
     end
-    for index,root in ipairs(roots) do if root.key=="General" then table.remove(roots,index);table.insert(roots,1,root);break end end
+    if integrated then
+        table.sort(roots, function(left, right)
+            local leftName, rightName = string.lower(left.text), string.lower(right.text)
+            if leftName == rightName then return left.productId < right.productId end
+            return leftName < rightName
+        end)
+    end
     Lib.Core.SettingsSearch.Index(roots)
     return roots
 end
@@ -613,7 +619,7 @@ local function AddProfiles(state, product, providers)
             if api then state.ProfileContexts[provider.id]=api;AddProfile(provider,api,provider.name) end
         end
     end
-    table.insert(state.tree,state.tree[1] and state.tree[1].key=="General" and 2 or 1,{key="Profile",text="Profile",expanded=false,children=children})
+    table.insert(state.tree,1,{key="Profile",text="Profile",expanded=false,children=children})
     Lib.Core.SettingsSearch.Index(state.tree)
 end
 
@@ -778,8 +784,9 @@ AttachNavigation=function(state,product,host,embedded,geometryOwner)
         surface:SetPoint("TOPLEFT", state.window.content, "TOPLEFT", 0, -headerSeparatorHeight)
         surface:SetPoint("BOTTOMRIGHT", state.window.content, "BOTTOMRIGHT", 0, 0)
     end
-    local roots={}
+    local roots,initialRoot={},nil
     for _,root in ipairs(state.tree) do
+        if host.integrated and product.id=="suite" and root.productId==product.id then initialRoot=root end
         if (embedded or not host.integrated) and root.productId==product.id then
             local direct=false
             for _,node in ipairs(root.children) do if not node.children then direct=true;break end end
@@ -795,6 +802,7 @@ AttachNavigation=function(state,product,host,embedded,geometryOwner)
     end
     state.navigation=UI.CreateSettingsNavigation(surface,roots,{
         searchRoots=state.tree,identityPrefix=product.id..":",
+        initialRoot=initialRoot,
         isEnabled=SettingsHost.IsNodeEnabled,beforeChange=Cleanup,
         getOffset=function() return state.viewport:GetVerticalScroll() end,
         setOffset=function(value) state.viewport:SetVerticalScroll(value) end,

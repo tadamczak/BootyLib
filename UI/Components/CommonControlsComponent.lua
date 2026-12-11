@@ -677,7 +677,7 @@ function UI.CreateItemListDialog(name,options)
     frame.title = UI.CreateHeading(frame, "", 2, "orange", "list"); frame.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -16); frame.title:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -42, -16); frame.title:SetJustifyH("LEFT")
     frame.close = UI.CreateWindowButton(frame, nil, "close"); frame.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -12, -10)
     frame.ok = UI.CreateButton(frame, nil, "OK", 74, 22); frame.ok:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 14)
-    frame.scroll = CreateFrame("ScrollFrame", name .. "Scroll", frame, "FauxScrollFrameTemplate")
+    frame.scroll = UI.CreateScrollFrame(name .. "Scroll", frame, "FauxScrollFrameTemplate")
     frame.scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -44); frame.scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -30, 48)
     frame.scroll.ownerDialog = frame
     UI.RegisterSkinnedScrollBar(getglobal(name.."ScrollScrollBar"))
@@ -834,9 +834,9 @@ function UI.CreateTextEditor(name, titleText, maxLetters, onSave)
     UI.RegisterDialogSurface(frame, "panel")
     frame:SetScript("OnDragStart", function() this:StartMoving() end); frame:SetScript("OnDragStop", function() this:StopMovingOrSizing() end)
     frame.title = UI.CreateHeading(frame, "", 2, "orange", "import"); frame.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -14); frame.title:SetText(titleText)
-    frame.scroll = CreateFrame("ScrollFrame", name .. "Scroll", frame, "UIPanelScrollFrameTemplate")
-    frame.scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -42); frame.scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -32, 52)
+    frame.scroll = UI.CreateScrollFrame(name .. "Scroll", frame, "UIPanelScrollFrameTemplate")
     frame.scrollBar = getglobal(name .. "ScrollScrollBar")
+    UI.RegisterSkinnedScrollBar(frame.scrollBar)
     frame.scroll:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 8, edgeSize = 8, insets = { left = 2, right = 2, top = 2, bottom = 2 } }); frame.scroll:SetBackdropColor(0.02, 0.02, 0.02, 0.96)
     frame.edit = CreateFrame("EditBox", nil, frame.scroll)
     frame.edit:SetWidth(390); frame.edit:SetHeight(150); frame.scroll:SetScrollChild(frame.edit)
@@ -847,18 +847,36 @@ function UI.CreateTextEditor(name, titleText, maxLetters, onSave)
     frame.counter = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"); frame.counter:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 18, 28)
     frame.save = UI.CreateButton(frame, nil, "Save", 72, 20); frame.save:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -92, 18)
     frame.cancel = UI.CreateButton(frame, nil, "Cancel", 72, 20); frame.cancel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -14, 18)
-    local function UpdateEditorGeometry()
+    local function MeasureEditor(width)
+        local textWidth = math.max(1, width - 12)
+        frame.measure:SetText(frame.edit:GetText() or "")
+        return UI.MeasureTextHeight(frame.measure, textWidth) + 14
+    end
+    function frame:LayoutEditor()
         -- Resolve the existing anchored rectangle from its owner; child bounds
         -- may still reflect the previous size during first-open/text callbacks.
-        local viewportWidth = math.max(40, frame:GetWidth() - 16 - 32 - 4)
-        local viewportHeight = math.max(1, frame:GetHeight() - (frame.bootyEditorTopInset or 42) - (frame.bootyEditorBottomInset or 52))
-        frame.edit:SetWidth(viewportWidth)
-        frame.measure:SetWidth(math.max(20, viewportWidth - 12)); frame.measure:SetText(frame.edit:GetText() or "")
-        local textHeight = UI.MeasureTextHeight(frame.measure, math.max(20, viewportWidth - 12))
-        frame.edit:SetHeight(math.max(viewportHeight, textHeight + 14))
+        local owner, x, y, fullWidth, height
+        if self.ResolveEditorBounds then
+            owner, x, y, fullWidth, height = self:ResolveEditorBounds()
+        else
+            local top = self.bootyEditorTopInset or 42
+            local bottom = self.bootyEditorBottomInset or 52
+            owner, x, y = self, 16, -top
+            fullWidth, height = self:GetWidth() - 32, self:GetHeight() - top - bottom
+        end
+        height = math.max(1, height)
+        local width, textHeight, _, maximum = UI.ResolveScrollLayout(math.max(1, fullWidth), height, UI.ScrollGutter, MeasureEditor)
+        self.scroll:ClearAllPoints()
+        self.scroll:SetPoint("TOPLEFT", owner, "TOPLEFT", x, y)
+        self.scroll:SetWidth(width)
+        self.scroll:SetHeight(height)
+        self.edit:SetWidth(width)
+        self.edit:SetHeight(math.max(height, textHeight))
+        UI.LayoutScrollBar(self.scrollBar, owner, x + width + 3, y - 12, height - 24)
+        UI.ApplyScrollRange(self.scroll, self.scrollBar, maximum)
     end
-    frame.edit:SetScript("OnTextChanged", function() frame.counter:SetText(string.len(this:GetText() or "") .. " / " .. (maxLetters or 500)); UpdateEditorGeometry() end)
-    frame.scroll:SetScript("OnSizeChanged", UpdateEditorGeometry)
+    frame.edit:SetScript("OnTextChanged", function() frame.counter:SetText(string.len(this:GetText() or "") .. " / " .. (maxLetters or 500)); frame:LayoutEditor() end)
+    frame:SetScript("OnSizeChanged", function() frame:LayoutEditor() end)
     frame.save:SetScript("OnClick", function()
         local shouldClose = true
         if onSave and onSave(frame.edit:GetText() or "") == false then shouldClose = false end
@@ -871,7 +889,7 @@ function UI.CreateTextEditor(name, titleText, maxLetters, onSave)
     end
     frame.Open = function(self, value)
         self.edit:SetText(value or ""); self.counter:SetTextColor(0.6, 0.6, 0.6)
-        self.counter:SetText(string.len(value or "") .. " / " .. (maxLetters or 500)); UpdateEditorGeometry(); self.scroll:SetVerticalScroll(0); self:Show(); self.edit:SetFocus()
+        self.counter:SetText(string.len(value or "") .. " / " .. (maxLetters or 500)); self.scroll:SetVerticalScroll(0); self:LayoutEditor(); self:Show(); self.edit:SetFocus()
     end
     frame.BringToFront = function(self, level)
         if UI.WindowStack then
@@ -915,13 +933,16 @@ function UI.CreateReadOnlyDialog(name, titleText, width, height, backgroundColor
     frame.ok = UI.CreateButton(frame, nil, "OK", 74, 22)
     frame.ok:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 18)
 
-    frame.scroll = CreateFrame("ScrollFrame", name .. "Scroll", frame, "UIPanelScrollFrameTemplate")
-    frame.scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -42); frame.scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -32, 52)
+    frame.scroll = UI.CreateScrollFrame(name .. "Scroll", frame, "UIPanelScrollFrameTemplate")
     frame.scrollBar = getglobal(name .. "ScrollScrollBar")
-    frame.canvas = CreateFrame("Frame", nil, frame.scroll); frame.canvas:SetWidth((width or 520) - 64); frame.canvas:SetHeight(1)
+    UI.RegisterSkinnedScrollBar(frame.scrollBar)
+    frame.canvas = CreateFrame("Frame", nil, frame.scroll); frame.canvas:SetHeight(1)
     frame.scroll:SetScrollChild(frame.canvas)
     frame.text = frame.canvas:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    frame.text:SetPoint("TOPLEFT", frame.canvas, "TOPLEFT", 4, -4); frame.text:SetWidth((width or 520) - 72); frame.text:SetJustifyH("LEFT"); frame.text:SetJustifyV("TOP")
+    frame.text:SetPoint("TOPLEFT", frame.canvas, "TOPLEFT", 4, -4); frame.text:SetJustifyH("LEFT"); frame.text:SetJustifyV("TOP")
+    local function MeasureDetails(available)
+        return UI.MeasureTextHeight(frame.text, math.max(1, available - 8)) + 12
+    end
 
     local function CloseDialog() frame:Hide() end
     frame.dismiss = dismiss
@@ -930,10 +951,18 @@ function UI.CreateReadOnlyDialog(name, titleText, width, height, backgroundColor
     frame:SetScript("OnHide", function() dismiss:Hide() end)
     frame.Open = function(self, value)
         self.text:SetText(value or "")
-        local contentHeight = UI.MeasureTextHeight(self.text, (width or 520) - 72) + 12
-        self.canvas:SetHeight(math.max(self.scroll:GetHeight(), contentHeight))
-        if self.scrollBar then if contentHeight > self.scroll:GetHeight() then self.scrollBar:Show() else self.scrollBar:Hide() end end
+        local viewportHeight = math.max(1, self:GetHeight() - 94)
+        local contentWidth, contentHeight, _, maximum = UI.ResolveScrollLayout(math.max(1, self:GetWidth() - 32), viewportHeight, UI.ScrollGutter, MeasureDetails)
+        self.scroll:ClearAllPoints()
+        self.scroll:SetPoint("TOPLEFT", self, "TOPLEFT", 16, -42)
+        self.scroll:SetWidth(contentWidth)
+        self.scroll:SetHeight(viewportHeight)
+        self.canvas:SetWidth(contentWidth)
+        self.canvas:SetHeight(math.max(viewportHeight, contentHeight))
+        self.text:SetWidth(math.max(1, contentWidth - 8))
+        UI.LayoutScrollBar(self.scrollBar, self, 16 + contentWidth + 3, -54, viewportHeight - 24)
         self.scroll:SetVerticalScroll(0)
+        UI.ApplyScrollRange(self.scroll, self.scrollBar, maximum)
         self:Show()
     end
     frame:Hide()
@@ -1357,8 +1386,9 @@ function UI.MakeTextAreaScrollable(field, parent)
     local area = UI.CreateContainer(nil, parent)
     area:SetBackdrop(field:GetBackdrop()); area:SetBackdropColor(0.018, 0.018, 0.016, 1)
     area:SetBackdropBorderColor(0.48, 0.34, 0.10, 1)
-    local scroll = CreateFrame("ScrollFrame", "BootyScrollTextArea" .. textAreaSerial, area, "UIPanelScrollFrameTemplate")
+    local scroll = UI.CreateScrollFrame("BootyScrollTextArea" .. textAreaSerial, area, "UIPanelScrollFrameTemplate")
     local bar = getglobal(scroll:GetName() .. "ScrollBar")
+    UI.RegisterSkinnedScrollBar(bar)
     field:SetBackdrop(nil); field:SetParent(scroll); field:ClearAllPoints(); scroll:SetScrollChild(field)
     field:SetTextInsets(2, 2, 2, 2)
     local measure = area:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
@@ -1370,14 +1400,11 @@ function UI.MakeTextAreaScrollable(field, parent)
     end
     local function Layout()
         local height = math.max(1, area:GetHeight() - 12)
-        local width, contentHeight, overflow, maximum = UI.ResolveScrollLayout(math.max(1, area:GetWidth() - 12), height, 20, Measure)
+        local width, contentHeight, _, maximum = UI.ResolveScrollLayout(math.max(1, area:GetWidth() - 12), height, UI.ScrollGutter, Measure)
         scroll:ClearAllPoints(); scroll:SetPoint("TOPLEFT", area, "TOPLEFT", 6, -6)
         scroll:SetWidth(width); scroll:SetHeight(height)
         field:SetWidth(width); field:SetHeight(math.max(height, contentHeight))
-        if bar then
-            bar:ClearAllPoints(); bar:SetPoint("TOPRIGHT", area, "TOPRIGHT", -6, -22)
-            bar:SetPoint("BOTTOMRIGHT", area, "BOTTOMRIGHT", -6, 22)
-        end
+        UI.LayoutScrollBar(bar, area, 6 + width + 3, -18, height - 24)
         UI.ApplyScrollRange(scroll, bar, maximum)
     end
     local changed = field:GetScript("OnTextChanged")
@@ -1443,39 +1470,49 @@ function UI.StyleProjectPopup(panel)
     UI.RegisterSkinCallback(function() UI.Window.ApplyProjectSurface(panel) end)
 end
 
--- Only unusually short/narrow pages scroll as a whole. Normal layouts retain
--- the full host width and their independent table scroll positions.
-local settingsScrollScale = 9 / 16
-UI.SettingsScrollGutter = 12
+local nativeScrollBarWidth = 16
+local scrollBarScale = 9 / nativeScrollBarWidth
+UI.ScrollBarWidth = 9
+UI.ScrollGutter = 12
+UI.SettingsScrollGutter = UI.ScrollGutter
+
+function UI.ConfigureCompactScrollBar(bar)
+    if not bar or bar.bootyCompactScrollScale then return end
+    -- Scale the native control as a unit so the arrows, thumb and hit areas
+    -- share the same dimensions.
+    bar:SetScale(scrollBarScale)
+    bar:SetWidth(nativeScrollBarWidth)
+    bar.bootyCompactScrollScale = scrollBarScale
+end
+
+function UI.SetScrollBarPoint(bar, point, owner, relativePoint, x, y)
+    if not bar then return end
+    UI.ConfigureCompactScrollBar(bar)
+    bar:SetPoint(point, owner, relativePoint, x / scrollBarScale, y / scrollBarScale)
+end
+
+function UI.LayoutScrollBar(bar, owner, x, y, height)
+    if not bar then return end
+    bar:ClearAllPoints()
+    UI.SetScrollBarPoint(bar, "TOPLEFT", owner, "TOPLEFT", x, y)
+    bar:SetHeight(math.max(1, height) / scrollBarScale)
+end
 
 function UI.ConfigureSettingsScrollBar(bar)
     if not bar then return end
+    UI.ConfigureCompactScrollBar(bar)
     UI.RegisterSkinnedScrollBar(bar)
-    -- Scale the native control as a unit so the arrows, thumb and hit areas
-    -- share the same dimensions and retain the template's scripts.
-    bar:SetScale(settingsScrollScale)
-    bar:SetWidth(16)
 end
+UI.LayoutSettingsScrollBar = UI.LayoutScrollBar
 
-function UI.LayoutSettingsScrollBar(bar, parent, x, y, height)
-    if not bar then return end
-    bar:ClearAllPoints()
-    bar:SetPoint("TOPLEFT", parent, "TOPLEFT", x / settingsScrollScale, y / settingsScrollScale)
-    bar:SetHeight(math.max(1, height) / settingsScrollScale)
-end
-
-function UI.CreateResponsiveCanvas(host, name, compactSettings)
+-- Only unusually short pages scroll as a whole. A fitting page retains its
+-- full width and any inner table owns its own scroll position.
+function UI.CreateResponsiveCanvas(host, name)
     local viewport = UI.CreateScrollFrame(name, host, "UIPanelScrollFrameTemplate")
     local canvas = UI.CreateContainer(nil, viewport)
     viewport:SetScrollChild(canvas)
     canvas.layoutHost, canvas.layoutViewport = host, viewport
-    local bar = getglobal(name .. "ScrollBar")
-    if compactSettings then
-        canvas.layoutSettingsScroll = true
-        UI.ConfigureSettingsScrollBar(bar)
-    else
-        UI.RegisterSkinnedScrollBar(bar)
-    end
+    UI.RegisterSkinnedScrollBar(getglobal(name .. "ScrollBar"))
     return canvas
 end
 
@@ -1488,18 +1525,12 @@ function UI.LayoutResponsiveCanvas(canvas, measure, context, resolvedWidth, reso
         canvas:SetWidth(available)
         return math.max(height, measure(available, height, context))
     end
-    local gutter = canvas.layoutSettingsScroll and UI.SettingsScrollGutter or 20
-    local contentWidth, contentHeight, _, maximum = UI.ResolveScrollLayout(width, height, gutter, Measure)
+    local contentWidth, contentHeight, _, maximum = UI.ResolveScrollLayout(width, height, UI.ScrollGutter, Measure)
     local viewport = canvas.layoutViewport
     viewport:ClearAllPoints(); viewport:SetPoint("TOPLEFT", canvas.layoutHost, "TOPLEFT", 0, 0)
     viewport:SetWidth(contentWidth); viewport:SetHeight(height)
     canvas:SetWidth(contentWidth); canvas:SetHeight(contentHeight)
     local bar = getglobal(viewport:GetName() .. "ScrollBar")
-    if canvas.layoutSettingsScroll then
-        UI.LayoutSettingsScrollBar(bar, canvas.layoutHost, contentWidth + 3, -12, height - 24)
-    elseif bar then
-        bar:ClearAllPoints(); bar:SetPoint("TOPLEFT", canvas.layoutHost, "TOPLEFT", contentWidth + 4, -16)
-        bar:SetWidth(16); bar:SetHeight(math.max(1, height - 32))
-    end
+    UI.LayoutScrollBar(bar, canvas.layoutHost, contentWidth + 3, -12, height - 24)
     UI.ApplyScrollRange(viewport, bar, maximum)
 end

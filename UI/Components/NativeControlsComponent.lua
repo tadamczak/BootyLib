@@ -112,8 +112,42 @@ function Components.CreateCheckButton(name, parent, template)
     return Components.InstallControlInput(TrackFrame(CreateFrame("CheckButton", name, parent, template)))
 end
 
+local function StepStockScrollBar(bar, direction)
+    if not bar then return end
+    -- FrameXML uses half the track height. The compact slider's local height
+    -- is larger than its height in the scroll owner's coordinates.
+    local height = bar:GetHeight() * (bar.bootyCompactScrollScale or 1)
+    bar:SetValue(bar:GetValue() + direction * height / 2)
+end
+
+local function StockScrollUp()
+    StepStockScrollBar(this:GetParent(), -1)
+    PlaySound("UChatScrollButton")
+end
+
+local function StockScrollDown()
+    StepStockScrollBar(this:GetParent(), 1)
+    PlaySound("UChatScrollButton")
+end
+
+local function StockScrollWheel()
+    StepStockScrollBar(getglobal(this:GetName() .. "ScrollBar"), arg1 > 0 and -1 or 1)
+end
+
+local function SetStockScrollArrows(name)
+    local up = getglobal(name .. "ScrollUpButton")
+    local down = getglobal(name .. "ScrollDownButton")
+    if up then up:SetScript("OnClick", StockScrollUp) end
+    if down then down:SetScript("OnClick", StockScrollDown) end
+end
+
 function Components.CreateScrollFrame(name, parent, template)
-    return TrackFrame(CreateFrame("ScrollFrame", name, parent, template))
+    local frame = TrackFrame(CreateFrame("ScrollFrame", name, parent, template))
+    if name and (template == "UIPanelScrollFrameTemplate" or template == "FauxScrollFrameTemplate") then
+        SetStockScrollArrows(name .. "ScrollBar")
+        frame:SetScript("OnMouseWheel", StockScrollWheel)
+    end
+    return frame
 end
 
 function Components.CreateMessageFrame(name, parent, template)
@@ -121,7 +155,9 @@ function Components.CreateMessageFrame(name, parent, template)
 end
 
 function Components.CreateSliderFrame(name, parent, template)
-    return TrackFrame(CreateFrame("Slider", name, parent, template))
+    local frame = TrackFrame(CreateFrame("Slider", name, parent, template))
+    if name and template == "UIPanelScrollBarTemplate" then SetStockScrollArrows(name) end
+    return frame
 end
 
 function Components.CreateEditField(name, parent, template)

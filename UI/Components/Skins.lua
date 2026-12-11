@@ -1332,11 +1332,13 @@ function UI.SetClassicRowShade(row, even, hovered, selected)
 end
 
 function UI.RegisterSkinnedScrollBar(slider)
-    if not slider then return end
+    if not slider or slider.bootyScrollSkinEntry then return end
+    UI.ConfigureCompactScrollBar(slider)
     local sliderName = slider:GetName()
     local up = sliderName and getglobal(sliderName .. "ScrollUpButton") or nil
     local down = sliderName and getglobal(sliderName .. "ScrollDownButton") or nil
     local entry = { slider = slider, upTexture = up and up:GetNormalTexture() or nil, downTexture = down and down:GetNormalTexture() or nil }
+    slider.bootyScrollSkinEntry = entry
     Skins.scrollbars[table.getn(Skins.scrollbars) + 1] = entry
     ApplyScrollBar(entry)
 end

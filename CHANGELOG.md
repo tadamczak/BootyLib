@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-dev.8 — 2026-12-11
+
+- List addon Settings alphabetically after Profile and reuse the dark Octo Shop panel texture where the client supplies it.
+- Use compact scrollbars across owned tables, editors, menus and panels. Let content use the extra width and reclaim the entire gutter when it fits.
+
 ## 1.1.0-dev.7 — 2026-12-11
 
 - Make selection stronger than hover, restore the Settings header divider and let the backdrop show slightly through the selected page.

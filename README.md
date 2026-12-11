@@ -26,7 +26,7 @@ Configure each addon through its **Settings** gear.
 Booty Settings use a left-hand page menu. Click a branch to expand or collapse
 its pages, then click a page to edit its options. The page title, Reset and
 search share a row. Search filters option names and section paths. Clearing it
-restores the prior page. Profile remains available in the menu. The toolbar
+restores the prior page. In the combined Settings, Profile comes first and the addon pages follow alphabetically. The toolbar
 Reset applies to the addon or Suite context. A section's own Reset applies only
 to that section.
 

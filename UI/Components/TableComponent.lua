@@ -65,7 +65,7 @@ function Table.Create(options)
     for index = 1, options.rowCount do
         local row = UI.CreateControl(nil, parent)
         row:SetPoint("TOPLEFT", parent, "TOPLEFT", options.x, options.rowTop - ((index - 1) * options.rowStep))
-        row:SetWidth(options.width - 16); row:SetHeight(options.rowHeight)
+        row:SetWidth(options.width); row:SetHeight(options.rowHeight)
         local backdrop = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 8, edgeSize = 8, insets = { left = 2, right = 2, top = 2, bottom = 2 } }
         row:SetBackdrop(backdrop); row:SetBackdropColor(0, 0, 0, 0); row:SetBackdropBorderColor(0, 0, 0, 0)
         UI.RegisterSkinnedSurface(row, "row", backdrop, { 0, 0, 0, 0 }, { 0, 0, 0, 0 })
@@ -139,14 +139,13 @@ function Table.LayoutViewport(scroll, parent, x, y, width, height, count, step, 
     height = math.max(step, height)
     local visible = math.max(1, math.min(poolSize, math.floor(height / step)))
     scroll.totalHeight = count * step
-    local contentWidth = UI.ResolveScrollLayout(math.max(1, width), visible * step, 20, MeasureFixedRows, scroll)
+    local contentWidth = UI.ResolveScrollLayout(math.max(1, width), visible * step, UI.ScrollGutter, MeasureFixedRows, scroll)
     scroll:ClearAllPoints(); scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
     scroll:SetWidth(contentWidth); scroll:SetHeight(visible * step)
     local offset = UI.UpdateScrollFrame(scroll, count, visible, step)
     local bar = scroll:GetName() and getglobal(scroll:GetName() .. "ScrollBar")
     if bar then
-        bar:ClearAllPoints(); bar:SetPoint("TOPLEFT", parent, "TOPLEFT", x + contentWidth + 4, -y - 16)
-        bar:SetHeight(math.max(1, visible * step - 32)); bar:SetWidth(16)
+        UI.LayoutScrollBar(bar, parent, x + contentWidth + 3, -y - 12, visible * step - 24)
         -- Faux scrolling is a logical row offset, not a native scroll child.
         local maximum=math.max(0,count-visible)*step
         bar:SetMinMaxValues(0,maximum)

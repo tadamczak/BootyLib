@@ -172,7 +172,7 @@ function UI.CreateCascadingMenu(onChoose, options)
         if widthLimit then panel.menuWidthLimit = widthLimit end
         local contentHeight = math.max(1, count * (ROW_HEIGHT + GAP) - GAP)
         local height = math.max(32, math.min(contentHeight + 8, screenHeight - 16))
-        local gutter = contentHeight > height - 8 and 20 or 0
+        local gutter = contentHeight > height - 8 and UI.ScrollGutter or 0
         local width = options.minimumWidth or 110
         for index = 1, count do
             local row, label = panel.options[index], panel.options[index].label

@@ -16,11 +16,31 @@ function UI.CreateSettingsSection(parent,text,onToggle)
     return row
 end
 
+local function CreatePageBackground(parent)
+    local left = UI.CreateTexture(parent, nil, "BACKGROUND")
+    -- FrameXML defines these resources even while the Octo Shop stays hidden.
+    -- Crop the interior only; the Booty window owns its frame and separator.
+    if getglobal("ShopFrameBackground1") and getglobal("ShopFrameBackground2") then
+        left:SetTexture("Interface\\ShopFrame\\bg1")
+        left:SetTexCoord(232 / 512, 1, 76 / 512, 424 / 512)
+        left:SetAlpha(0.68)
+        local right = UI.CreateTexture(parent, nil, "BACKGROUND")
+        right:SetTexture("Interface\\ShopFrame\\bg2")
+        right:SetTexCoord(0, 172 / 512, 76 / 512, 424 / 512)
+        right:SetAlpha(0.68)
+        right:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
+        return left, right
+    end
+    left:SetTexture(0.025, 0.022, 0.018, 0.68)
+    return left
+end
+
 -- Settings-only navigation. The host supplies commit/cleanup and field rendering;
 -- this owner retains transient selection, expansion and the menu viewport.
 function UI.CreateSettingsNavigation(parent, roots, options)
     serial = serial + 1
     local api, selected, query, saved = {}, nil, "", nil
+    local initialRoot = options.initialRoot
     local expanded, offsets, rows, parents = {}, {}, {}, {}
     local viewport = UI.CreateScrollFrame("BootySettingsNavigation" .. serial, parent, "UIPanelScrollFrameTemplate")
     local bar = getglobal(viewport:GetName() .. "ScrollBar")
@@ -28,8 +48,7 @@ function UI.CreateSettingsNavigation(parent, roots, options)
     local page = UI.CreateContainer(nil, viewport)
     page.bootyTextSizeDelta = -2; page:SetWidth(1); page:SetHeight(1)
     viewport:SetScrollChild(page)
-    local contentFill = UI.CreateTexture(parent, nil, "BACKGROUND")
-    contentFill:SetTexture(0.025, 0.022, 0.018, 0.68)
+    local contentFill, continuation = CreatePageBackground(parent)
     local divider = UI.CreateTexture(parent, nil, "ARTWORK")
     divider:SetTexture(0.35, 0.35, 0.32, 0.55); divider:SetWidth(1)
     local maximum = 0
@@ -260,10 +279,16 @@ function UI.CreateSettingsNavigation(parent, roots, options)
     function api.Layout(width,height)
         if not selected or selected.visible == false or not Enabled(selected) or not HasPage(selected) then
             BeforeChange()
-            selected = First(roots)
+            if initialRoot and initialRoot.visible ~= false and Enabled(initialRoot) then
+                selected = HasPage(initialRoot) and initialRoot or First(initialRoot.children)
+            else
+                selected = nil
+            end
+            selected = selected or First(roots)
             if selected then OpenAncestors(selected) end
             options.setOffset(0)
         end
+        initialRoot = nil
         local gutter = UI.SettingsScrollGutter
         local maxWidth = math.max(1, math.min(math.floor(width * 0.42), math.max(80, width - 210)))
         preferredWidth = math.min(NaturalWidth(), maxWidth)
@@ -281,7 +306,13 @@ function UI.CreateSettingsNavigation(parent, roots, options)
         UI.ApplyScrollRange(viewport,bar,maximum)
         divider:ClearAllPoints();divider:SetPoint("TOPLEFT",parent,"TOPLEFT",menuWidth,0);divider:SetHeight(height)
         contentFill:ClearAllPoints();contentFill:SetPoint("TOPLEFT",parent,"TOPLEFT",menuWidth+1,0)
-        contentFill:SetWidth(math.max(1,width-menuWidth-1));contentFill:SetHeight(height)
+        local backgroundWidth = math.max(1, width - menuWidth - 1)
+        local leftWidth = continuation and backgroundWidth * (280 / 452) or backgroundWidth
+        contentFill:SetWidth(leftWidth);contentFill:SetHeight(height)
+        if continuation then
+            continuation:SetWidth(backgroundWidth - leftWidth)
+            continuation:SetHeight(height)
+        end
         return menuWidth+12,math.max(1,width-menuWidth-20),selected
     end
     viewport:EnableMouseWheel(true)
