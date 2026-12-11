@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.11 — 2026-12-11
+
+- Preserve the proportions of the Settings stone texture when the window is resized.
+
 ## 1.1.0-dev.10 — 2026-12-11
 
 - Use the Group Finder stone wall as the opaque Settings page background.

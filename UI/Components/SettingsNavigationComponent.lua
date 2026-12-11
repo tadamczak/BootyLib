@@ -1,6 +1,7 @@
 local UI = BootyLib.UI.Internal
 local serial = 0
 local rowPadding, rowIndent, toggleWidth, toggleGap = 10, 10, 14, 4
+local wallLeft, wallRight, wallTop, wallBottom = 2, 320, 2, 254
 
 function UI.CreateSettingsSection(parent,text,onToggle)
     local row=UI.CreateControl(nil,parent);row:SetHeight(26)
@@ -17,15 +18,14 @@ function UI.CreateSettingsSection(parent,text,onToggle)
 end
 
 local function CreatePageBackground(parent)
-    local background = UI.CreateTexture(parent, nil, "BACKGROUND")
     -- FrameXML creates the hidden Group Finder at login. Crop its wall atlas
     -- to the painted interior, removing the unused right side and thin edges.
     if getglobal("LFTFrame") then
-        background:SetTexture("Interface\\FrameXML\\LFT\\images\\ui-lfg-background-dungeonwall")
-        background:SetTexCoord(2 / 512, 320 / 512, 2 / 256, 254 / 256)
-    else
-        background:SetTexture(0.025, 0.022, 0.018, 1)
+        return UI.CreateAspectImage(parent, "Interface\\FrameXML\\LFT\\images\\ui-lfg-background-dungeonwall",
+            (wallRight - wallLeft) / (wallBottom - wallTop))
     end
+    local background = UI.CreateTexture(parent, nil, "BACKGROUND")
+    background:SetTexture(0.025, 0.022, 0.018, 1)
     return background
 end
 
@@ -304,7 +304,12 @@ function UI.CreateSettingsNavigation(parent, roots, options)
         divider:ClearAllPoints();divider:SetPoint("TOPLEFT",parent,"TOPLEFT",menuWidth,0);divider:SetHeight(height)
         menuFill:SetWidth(menuWidth + 1);menuFill:SetHeight(height)
         contentFill:ClearAllPoints();contentFill:SetPoint("TOPLEFT",parent,"TOPLEFT",menuWidth+1,0)
-        contentFill:SetWidth(math.max(1, width - menuWidth - 1));contentFill:SetHeight(height)
+        local backgroundWidth = math.max(1, width - menuWidth - 1)
+        contentFill:SetWidth(backgroundWidth);contentFill:SetHeight(height)
+        if contentFill.bootyImageAspect then
+            UI.SetAspectCoverTexCoord(contentFill, backgroundWidth, height, wallLeft / 512,
+                wallRight / 512, wallTop / 256, wallBottom / 256)
+        end
         return menuWidth+12,math.max(1,width-menuWidth-20),selected
     end
     viewport:EnableMouseWheel(true)

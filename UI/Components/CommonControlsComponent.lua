@@ -1209,14 +1209,19 @@ function UI.CreatePerformanceBackground(parent,alpha)
     return UI.CreateAspectImage(parent,"Interface\\AddOns\\BootyLib\\Textures\\PerformanceBackground",1024/572,alpha or 0.28,0.55859375)
 end
 
-function UI.LayoutPerformanceBackground(image,parent,width,height)
-    width,height=math.max(1,width),math.max(1,height)
+function UI.SetAspectCoverTexCoord(image,width,height,left,right,top,bottom)
     local aspect=image.bootyImageAspect
     local shownWidth,shownHeight=math.min(1,width/(height*aspect)),math.min(1,height*aspect/width)
-    local bottom=0.55859375
+    local spanU,spanV=right-left,bottom-top
+    image:SetTexCoord(left+(1-shownWidth)*spanU/2,left+(1+shownWidth)*spanU/2,
+        top+(1-shownHeight)*spanV/2,top+(1+shownHeight)*spanV/2)
+end
+
+function UI.LayoutPerformanceBackground(image,parent,width,height)
+    width,height=math.max(1,width),math.max(1,height)
     image:ClearAllPoints();image:SetPoint("CENTER",parent,"CENTER",0,0)
     image:SetWidth(width);image:SetHeight(height)
-    image:SetTexCoord((1-shownWidth)/2,(1+shownWidth)/2,(1-shownHeight)*bottom/2,(1+shownHeight)*bottom/2)
+    UI.SetAspectCoverTexCoord(image,width,height,0,1,0,0.55859375)
 end
 
 function UI.ApplyGoldRadialHighlight(texture)
