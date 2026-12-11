@@ -30,8 +30,8 @@ search share a row. Search filters option names and section paths; full addon co
 restores the prior page. In the combined Settings, Profile comes first and the addon pages follow alphabetically. The toolbar
 Reset applies to the addon or Suite context. A section's own Reset applies only
 to that section.
-Settings pages have an opaque stone wall that fills the pane at a consistent
-scale as you resize the window.
+Settings pages have a dim, opaque stone wall behind the controls. Its darker
+edges follow the pane as you resize the window.
 
 In BootySuite, the shared interface skin is under **Settings → BootySuite → General**.
 

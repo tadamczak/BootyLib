@@ -7,6 +7,15 @@ local wallBackdrop = {
     tileSize = 384,
 }
 
+local function CreateWallShade(frame, axis, firstCorner, secondCorner, startAlpha, endAlpha)
+    local shade = UI.CreateTexture(frame, nil, "ARTWORK")
+    shade:SetTexture("Interface\\Buttons\\WHITE8X8")
+    shade:SetGradientAlpha(axis, 0, 0, 0, startAlpha, 0, 0, 0, endAlpha)
+    shade:SetPoint(firstCorner, frame, firstCorner, 0, 0)
+    shade:SetPoint(secondCorner, frame, secondCorner, 0, 0)
+    return shade
+end
+
 function UI.CreateSettingsSection(parent,text,onToggle)
     local row=UI.CreateControl(nil,parent);row:SetHeight(26)
     row.label=UI.CreateHeading(row,text,3,"gold")
@@ -37,10 +46,14 @@ function UI.CreateSettingsNavigation(parent, roots, options)
     local menuFill = UI.CreateTexture(parent, nil, "BACKGROUND")
     menuFill:SetTexture(0.025, 0.022, 0.018, 1)
     menuFill:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
-    local contentFill = UI.CreateContainer(nil, parent)
-    contentFill:SetFrameLevel(parent:GetFrameLevel())
+    local backgroundParent = options.backgroundParent or parent
+    local contentFill = UI.CreateContainer(nil, backgroundParent)
     contentFill:SetBackdrop(wallBackdrop)
-    contentFill:SetBackdropColor(1, 1, 1, 1)
+    contentFill:SetBackdropColor(0.65, 0.65, 0.65, 1)
+    local leftShade = CreateWallShade(contentFill, "HORIZONTAL", "TOPLEFT", "BOTTOMLEFT", 0.72, 0)
+    local rightShade = CreateWallShade(contentFill, "HORIZONTAL", "TOPRIGHT", "BOTTOMRIGHT", 0, 0.72)
+    local topShade = CreateWallShade(contentFill, "VERTICAL", "TOPLEFT", "TOPRIGHT", 0, 0.72)
+    local bottomShade = CreateWallShade(contentFill, "VERTICAL", "BOTTOMLEFT", "BOTTOMRIGHT", 0.72, 0)
     local divider = UI.CreateTexture(parent, nil, "ARTWORK")
     divider:SetTexture(0.35, 0.35, 0.32, 0.55); divider:SetWidth(1)
     local maximum = 0
@@ -298,9 +311,16 @@ function UI.CreateSettingsNavigation(parent, roots, options)
         UI.ApplyScrollRange(viewport,bar,maximum)
         divider:ClearAllPoints();divider:SetPoint("TOPLEFT",parent,"TOPLEFT",menuWidth,0);divider:SetHeight(height)
         menuFill:SetWidth(menuWidth + 1);menuFill:SetHeight(height)
+        -- The window stack assigns levels on show, before the first layout.
+        local backgroundLevel = backgroundParent:GetFrameLevel()
+        if contentFill:GetFrameLevel() ~= backgroundLevel then contentFill:SetFrameLevel(backgroundLevel) end
         contentFill:ClearAllPoints();contentFill:SetPoint("TOPLEFT",parent,"TOPLEFT",menuWidth+1,0)
         local backgroundWidth = math.max(1, width - menuWidth - 1)
         contentFill:SetWidth(backgroundWidth);contentFill:SetHeight(height)
+        local sideShadeWidth = math.min(100, backgroundWidth / 4)
+        local endShadeHeight = math.min(90, height / 4)
+        leftShade:SetWidth(sideShadeWidth); rightShade:SetWidth(sideShadeWidth)
+        topShade:SetHeight(endShadeHeight); bottomShade:SetHeight(endShadeHeight)
         return menuWidth+12,math.max(1,width-menuWidth-20),selected
     end
     viewport:EnableMouseWheel(true)

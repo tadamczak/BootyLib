@@ -815,6 +815,9 @@ AttachNavigation=function(state,product,host,embedded,geometryOwner)
     end
     state.navigation=UI.CreateSettingsNavigation(surface,roots,{
         searchRoots=state.tree,identityPrefix=product.id..":",
+        -- Detached controls are children of window.content. Keep their wall
+        -- in the same frame band, below the toolbar and scrolling controls.
+        backgroundParent=embedded or state.window.content,
         initialRoot=initialRoot,
         isEnabled=SettingsHost.IsNodeEnabled,beforeChange=Cleanup,
         getOffset=function() return state.viewport:GetVerticalScroll() end,

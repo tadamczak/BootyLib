@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.15 — 2026-12-11
+
+- Keep the stone wall behind Settings controls and dim its edges for readability.
+
 ## 1.1.0-dev.14 — 2026-12-11
 
 - Fill the Settings pane with a continuous stone wall at a fixed brick scale.
