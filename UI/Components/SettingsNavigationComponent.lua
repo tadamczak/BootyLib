@@ -1,5 +1,6 @@
 local UI = BootyLib.UI.Internal
 local serial = 0
+local rowPadding, rowIndent, toggleWidth, toggleGap = 10, 10, 14, 4
 
 function UI.CreateSettingsSection(parent,text,onToggle)
     local row=UI.CreateControl(nil,parent);row:SetHeight(26)
@@ -20,53 +21,67 @@ end
 function UI.CreateSettingsNavigation(parent, roots, options)
     serial = serial + 1
     local api, selected, query, saved = {}, nil, "", nil
-    local expanded, offsets, rows = {}, {}, {}
+    local expanded, offsets, rows, parents = {}, {}, {}, {}
     local viewport = UI.CreateScrollFrame("BootySettingsNavigation" .. serial, parent, "UIPanelScrollFrameTemplate")
     local bar = getglobal(viewport:GetName() .. "ScrollBar")
-    if bar then UI.RegisterSkinnedScrollBar(bar) end
+    if bar then UI.ConfigureSettingsScrollBar(bar) end
     local page = UI.CreateContainer(nil, viewport)
     page.bootyTextSizeDelta = -2; page:SetWidth(1); page:SetHeight(1)
     viewport:SetScrollChild(page)
+    local contentFill = UI.CreateTexture(parent, nil, "BACKGROUND")
+    contentFill:SetTexture(0.025, 0.022, 0.018, 1)
     local divider = UI.CreateTexture(parent, nil, "ARTWORK")
     divider:SetTexture(0.35, 0.35, 0.32, 0.55); divider:SetWidth(1)
     local maximum = 0
-    local function Index(nodes, prefix)
+    local function Index(nodes, prefix, owner)
         for _, node in ipairs(nodes) do
             local key = tostring(node.productId or node.key)
             node.navigationId = prefix .. string.len(key) .. ":" .. key
-            if node.children then Index(node.children, node.navigationId) end
+            parents[node] = owner
+            if node.children then Index(node.children, node.navigationId, node) end
         end
     end
     Index(roots, options.identityPrefix or "")
     local function Enabled(node) return options.isEnabled(node) end
-    local function ContentSections(node)
-        if options.inlineSections==false then return false end
-        local count=0
-        for _,child in ipairs(node.children or {}) do
-            if not child.children then return false end
-            count=count+1
-            for _,item in ipairs(child.children) do
-                if item.children or item.profileControls then return false end
-            end
-        end
-        return count>0
-    end
     local function HasChildren(node)
-        if ContentSections(node) then return false end
-        for _, child in ipairs(node.children or {}) do if child.children and child.visible ~= false then return true end end
+        for _, child in ipairs(node.children) do
+            if child.children and child.visible ~= false then return true end
+        end
+        return false
+    end
+    local function HasPage(node)
+        if options.selectBranch or table.getn(node.children) == 0 then return true end
+        for _, child in ipairs(node.children) do
+            if not child.children and child.visible ~= false then return true end
+        end
         return false
     end
     local function First(nodes)
         local fallback
         for _, node in ipairs(nodes) do
             if node.children and node.visible ~= false and Enabled(node) then
-                if node.key~="Profile" then return node end
-                fallback=node
+                local page = HasPage(node) and node or First(node.children)
+                if page then
+                    if node.key ~= "Profile" then return page end
+                    fallback = page
+                end
             end
         end
         return fallback
     end
     local function Expanded(node) return expanded[node.navigationId] == true end
+    local function OpenAncestors(node)
+        local changed = false
+        local owner = parents[node]
+        while owner do
+            if not Expanded(owner) then
+                expanded[owner.navigationId] = true
+                changed = true
+            end
+            owner = parents[owner]
+        end
+        return changed
+    end
     local function BeforeChange()
         local ok, reason = options.beforeChange()
         if ok == false then error(reason or "Settings cleanup refused.", 0) end
@@ -74,20 +89,30 @@ function UI.CreateSettingsNavigation(parent, roots, options)
     function api.GetSelected() return selected end
     function api.GetRoots() return roots end
     function api.GetQuery() return query end
-    function api.Select(node)
-        if not node or not node.navigationId or node.visible == false or not Enabled(node) then return false end
-        if selected == node then return true end
-        BeforeChange()
-        local previousOffset=selected and options.getOffset()
-        if options.select then
-            local ok,reason=options.select(node)
-            if ok==false then return false,reason end
+    function api.IsExpanded(node) return Expanded(node) end
+    local function SelectPage(node, toggle)
+        local changed = selected ~= node
+        if changed then
+            BeforeChange()
+            local previousOffset = selected and options.getOffset()
+            if options.select then
+                local ok, reason = options.select(node)
+                if ok == false then return false, reason end
+            end
+            if selected then offsets[selected.navigationId] = previousOffset end
+            selected = node
+            options.setOffset(offsets[node.navigationId] or 0)
         end
-        if selected then offsets[selected.navigationId] = previousOffset end
-        selected = node
-        options.setOffset(offsets[node.navigationId] or 0)
-        options.refresh()
+        local opened = OpenAncestors(node)
+        if toggle then expanded[node.navigationId] = not Expanded(node) end
+        if changed or opened or toggle then options.refresh() end
         return true
+    end
+    function api.Select(node)
+        if not node or not node.children or not node.navigationId or node.visible == false or not Enabled(node) then return false end
+        local page = HasPage(node) and node or First(node.children)
+        if not page then return false end
+        return SelectPage(page)
     end
     function api.Toggle(node)
         if not Enabled(node) or not HasChildren(node) then return false end
@@ -121,15 +146,28 @@ function UI.CreateSettingsNavigation(parent, roots, options)
             viewport:SetVerticalScroll(saved.menu); options.setOffset(saved.content); saved = nil
         else
             local function Expand(nodes)
-                for _, node in ipairs(nodes) do if node.children then expanded[node.navigationId]=true;Expand(node.children) end end
+                for _, node in ipairs(nodes) do
+                    if node.children and node.visible ~= false then
+                        expanded[node.navigationId] = true
+                        Expand(node.children)
+                    end
+                end
             end
             Expand(roots)
-            if not selected or selected.visible == false then selected=First(roots);options.setOffset(0) end
+            if not selected or selected.visible == false or not HasPage(selected) then
+                selected = First(roots)
+                options.setOffset(0)
+            end
             viewport:SetVerticalScroll(0)
         end
         options.refresh(); return true
     end
-    local function SelectRow() return api.Select(this.node) end
+    local function SelectRow()
+        local node = this.node
+        if node.visible == false or not Enabled(node) then return false end
+        if not HasPage(node) then return api.Toggle(node) end
+        return SelectPage(node, HasChildren(node))
+    end
     local function ToggleRow() return api.Toggle(this.node) end
     local function CreateRow(node)
         local row=UI.CreateControl(nil,page)
@@ -140,13 +178,14 @@ function UI.CreateSettingsNavigation(parent, roots, options)
         row.fill=UI.CreateTexture(row,nil,"BACKGROUND");row.fill:SetAllPoints(row)
         row.selection=UI.CreateTexture(row,nil,"ARTWORK");row.selection:SetAllPoints(row)
         row.selection:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-        row.selection:SetVertexColor(0.5,0.42,0.22);row.selection:SetAlpha(0.18)
+        row.selection:SetVertexColor(0.5,0.42,0.22);row.selection:SetAlpha(0.32)
         row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight","ADD")
         local highlight=row.GetHighlightTexture and row:GetHighlightTexture()
-        if highlight then highlight:SetAlpha(0.10) end
-        row.toggle=UI.CreateControl(nil,row);row.toggle:SetWidth(20)
+        if highlight then highlight:SetAlpha(0.20) end
+        row.toggle=UI.CreateControl(nil,row);row.toggle:SetWidth(toggleWidth)
         row.toggle.node=node
-        row.toggle:SetPoint("TOPRIGHT",row,"TOPRIGHT",0,0);row.toggle:SetPoint("BOTTOMRIGHT",row,"BOTTOMRIGHT",0,0)
+        row.toggle:SetPoint("TOPRIGHT",row,"TOPRIGHT",-rowPadding,0)
+        row.toggle:SetPoint("BOTTOMRIGHT",row,"BOTTOMRIGHT",-rowPadding,0)
         row.indicator=UI.CreateComponentLabel(row.toggle,"","gold");row.indicator:SetAllPoints(row.toggle)
         row.indicator:SetJustifyH("CENTER")
         row:SetScript("OnClick",SelectRow)
@@ -154,7 +193,38 @@ function UI.CreateSettingsNavigation(parent, roots, options)
         rows[node.navigationId]=row;node.menuControl=row
         return row
     end
+    local textProbe = UI.CreateComponentLabel(page, "", "gold")
+    local font, size = textProbe:GetFont()
+    textProbe:SetFont(font, size, "")
+    textProbe:SetWidth(0)
+    textProbe:Hide()
+    local measuredWidth, measuredFont, measuredSize, measuredFlags
+    local function Longest(nodes, depth)
+        local result = 1
+        for _, node in ipairs(nodes) do
+            if node.children then
+                textProbe:SetText(node.navigationText or node.text)
+                local width = rowPadding * 2 + depth * rowIndent + math.ceil(textProbe:GetStringWidth()) + 2
+                -- Reserve the arrow beside a branch even when search hides its children.
+                for _, child in ipairs(node.children) do
+                    if child.children then width = width + toggleWidth + toggleGap; break end
+                end
+                result = math.max(result, width, Longest(node.children, depth + 1))
+            end
+        end
+        return result
+    end
+    local function NaturalWidth()
+        local font, size, flags = textProbe:GetFont()
+        if not measuredWidth or font ~= measuredFont or size ~= measuredSize or flags ~= measuredFlags then
+            measuredWidth = Longest(roots, 0)
+            measuredFont, measuredSize, measuredFlags = font, size, flags
+        end
+        return measuredWidth
+    end
+    local preferredWidth
     local function Measure(width)
+        width = math.min(width, preferredWidth)
         local y=0
         for _,row in pairs(rows) do row:Hide() end
         local function Walk(nodes,depth)
@@ -162,9 +232,11 @@ function UI.CreateSettingsNavigation(parent, roots, options)
                 if node.children and node.visible~=false then
                     local row=rows[node.navigationId] or CreateRow(node)
                     local children=HasChildren(node)
-                    local inset=10+depth*10
-                    row.label:SetWidth(math.max(1,width-inset-24))
-                    local height=math.max(26,UI.MeasureSettingsLabelHeight(row.label,math.max(1,width-inset-24))+8)
+                    local inset = rowPadding + depth * rowIndent
+                    local trailing = rowPadding + (children and toggleWidth + toggleGap or 0)
+                    local labelWidth = math.max(1, width - inset - trailing)
+                    row.label:SetWidth(labelWidth)
+                    local height=math.max(26,UI.MeasureSettingsLabelHeight(row.label,labelWidth)+8)
                     row:ClearAllPoints();row:SetPoint("TOPLEFT",page,"TOPLEFT",0,-y)
                     row:SetWidth(width);row:SetHeight(height)
                     row.label:ClearAllPoints();row.label:SetPoint("LEFT",row,"LEFT",inset,0);row.label:SetHeight(height)
@@ -180,22 +252,30 @@ function UI.CreateSettingsNavigation(parent, roots, options)
         Walk(roots,0);return math.max(1,y)
     end
     function api.Layout(width,height)
-        if not selected or selected.visible==false or not Enabled(selected) then
-            BeforeChange();selected=First(roots);options.setOffset(0)
+        if not selected or selected.visible == false or not Enabled(selected) or not HasPage(selected) then
+            BeforeChange()
+            selected = First(roots)
+            if selected then OpenAncestors(selected) end
+            options.setOffset(0)
         end
-        local menuWidth=math.max(130,math.min(250,math.floor(width*0.26)))
-        menuWidth=math.min(menuWidth,math.max(80,width-160))
-        local contentWidth,contentHeight,overflow,limit=UI.ResolveScrollLayout(menuWidth,height,20,Measure)
+        local gutter = UI.SettingsScrollGutter
+        local maxWidth = math.max(1, math.min(math.floor(width * 0.42), math.max(80, width - 210)))
+        preferredWidth = math.min(NaturalWidth(), maxWidth)
+        -- Use space beside the natural text for a bar when available, without
+        -- widening a menu that fits vertically. A narrow window wraps instead.
+        local fullWidth = math.min(maxWidth, preferredWidth + gutter)
+        local resolvedWidth, contentHeight, overflow, limit = UI.ResolveScrollLayout(fullWidth, height, gutter, Measure)
+        local contentWidth = math.min(preferredWidth, resolvedWidth)
+        local menuWidth = contentWidth + (overflow and gutter or 0)
         maximum=limit
         viewport:ClearAllPoints();viewport:SetPoint("TOPLEFT",parent,"TOPLEFT",0,0)
         viewport:SetWidth(contentWidth);viewport:SetHeight(height)
         page:SetWidth(contentWidth);page:SetHeight(contentHeight)
-        if bar then
-            bar:ClearAllPoints();bar:SetPoint("TOPLEFT",parent,"TOPLEFT",contentWidth+4,-16)
-            bar:SetWidth(16);bar:SetHeight(math.max(1,height-32))
-        end
+        if bar then UI.LayoutSettingsScrollBar(bar, parent, contentWidth + 3, -12, math.max(1, height - 24)) end
         UI.ApplyScrollRange(viewport,bar,maximum)
         divider:ClearAllPoints();divider:SetPoint("TOPLEFT",parent,"TOPLEFT",menuWidth,0);divider:SetHeight(height)
+        contentFill:ClearAllPoints();contentFill:SetPoint("TOPLEFT",parent,"TOPLEFT",menuWidth+1,0)
+        contentFill:SetWidth(math.max(1,width-menuWidth-1));contentFill:SetHeight(height)
         return menuWidth+12,math.max(1,width-menuWidth-20),selected
     end
     viewport:EnableMouseWheel(true)

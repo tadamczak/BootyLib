@@ -1445,12 +1445,37 @@ end
 
 -- Only unusually short/narrow pages scroll as a whole. Normal layouts retain
 -- the full host width and their independent table scroll positions.
-function UI.CreateResponsiveCanvas(host, name)
+local settingsScrollScale = 9 / 16
+UI.SettingsScrollGutter = 12
+
+function UI.ConfigureSettingsScrollBar(bar)
+    if not bar then return end
+    UI.RegisterSkinnedScrollBar(bar)
+    -- Scale the native control as a unit so the arrows, thumb and hit areas
+    -- share the same dimensions and retain the template's scripts.
+    bar:SetScale(settingsScrollScale)
+    bar:SetWidth(16)
+end
+
+function UI.LayoutSettingsScrollBar(bar, parent, x, y, height)
+    if not bar then return end
+    bar:ClearAllPoints()
+    bar:SetPoint("TOPLEFT", parent, "TOPLEFT", x / settingsScrollScale, y / settingsScrollScale)
+    bar:SetHeight(math.max(1, height) / settingsScrollScale)
+end
+
+function UI.CreateResponsiveCanvas(host, name, compactSettings)
     local viewport = UI.CreateScrollFrame(name, host, "UIPanelScrollFrameTemplate")
     local canvas = UI.CreateContainer(nil, viewport)
     viewport:SetScrollChild(canvas)
     canvas.layoutHost, canvas.layoutViewport = host, viewport
-    UI.RegisterSkinnedScrollBar(getglobal(name .. "ScrollBar"))
+    local bar = getglobal(name .. "ScrollBar")
+    if compactSettings then
+        canvas.layoutSettingsScroll = true
+        UI.ConfigureSettingsScrollBar(bar)
+    else
+        UI.RegisterSkinnedScrollBar(bar)
+    end
     return canvas
 end
 
@@ -1463,13 +1488,16 @@ function UI.LayoutResponsiveCanvas(canvas, measure, context, resolvedWidth, reso
         canvas:SetWidth(available)
         return math.max(height, measure(available, height, context))
     end
-    local contentWidth, contentHeight, _, maximum = UI.ResolveScrollLayout(width, height, 20, Measure)
+    local gutter = canvas.layoutSettingsScroll and UI.SettingsScrollGutter or 20
+    local contentWidth, contentHeight, _, maximum = UI.ResolveScrollLayout(width, height, gutter, Measure)
     local viewport = canvas.layoutViewport
     viewport:ClearAllPoints(); viewport:SetPoint("TOPLEFT", canvas.layoutHost, "TOPLEFT", 0, 0)
     viewport:SetWidth(contentWidth); viewport:SetHeight(height)
     canvas:SetWidth(contentWidth); canvas:SetHeight(contentHeight)
     local bar = getglobal(viewport:GetName() .. "ScrollBar")
-    if bar then
+    if canvas.layoutSettingsScroll then
+        UI.LayoutSettingsScrollBar(bar, canvas.layoutHost, contentWidth + 3, -12, height - 24)
+    elseif bar then
         bar:ClearAllPoints(); bar:SetPoint("TOPLEFT", canvas.layoutHost, "TOPLEFT", contentWidth + 4, -16)
         bar:SetWidth(16); bar:SetHeight(math.max(1, height - 32))
     end

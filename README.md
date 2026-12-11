@@ -23,12 +23,13 @@ Shared library for **Booty addons** on **WoW 1.12**.
 
 Configure each addon through its **Settings** gear.
 
-Booty Settings use a left-hand page menu. Click a page name
-to edit its options; use the indicator on the right to expand its children.
-Search filters option names and section paths. Clearing it restores the prior
-page. Profile remains available in the menu. The main Reset action keeps its
-existing addon or Suite scope; section Reset actions affect only their section.
+Booty Settings use a left-hand page menu. Click a branch to expand or collapse
+its pages, then click a page to edit its options. The page title, Reset and
+search share a row. Search filters option names and section paths. Clearing it
+restores the prior page. Profile remains available in the menu. The toolbar
+Reset applies to the addon or Suite context. A section's own Reset applies only
+to that section.
 
-In BootySuite, the shared interface skin is under **Settings → General → Addon UI → General**.
+In BootySuite, the shared interface skin is under **Settings → BootySuite → General**.
 
 Settings that require an unavailable client feature are greyed out.

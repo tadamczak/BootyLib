@@ -34,25 +34,30 @@ function SettingsHost.BuildTree(providers, integrated, product, includeViewSetti
     for _,provider in ipairs(providers) do
         local schema=provider.GetSettings and provider.GetSettings()
         if schema and (includeViewSettings or not provider.settingsInView) then
+            -- A provider can share a menu root while retaining its own bindings and profile data.
+            local rootProvider = provider.settingsRoot or provider
             local first=provider.views and provider.views[1]
-            local caption=provider.id=="lib" and "General" or provider.name or provider.title or provider.id
+            local caption=rootProvider.id=="lib" and "General" or rootProvider.name or rootProvider.title or rootProvider.id
             for _,field in ipairs(schema.fields or {}) do
                 if not field.profileOnly and not (field.standaloneOnly and integrated) then
                     local path,source={caption},field.path or {}
                     local skip=source[1]==caption or source[1]==provider.settingsLabel or first and source[1]==first.label
                     for index=skip and 2 or 1,table.getn(source) do table.insert(path,source[index]) end
-                    local children,parent=AddPath(roots,path,provider)
+                    local children,parent=AddPath(roots,path,rootProvider)
                     table.insert(children,{text=field.label or field.key,key=field.key,field=field,db=schema.db,provider=provider,parent=parent})
                 end
             end
             for _,group in ipairs(schema.groups or {}) do
                 local path={caption}
                 for _,part in ipairs(group.path) do table.insert(path,part) end
-                local _,node=AddPath(roots,path,provider)
+                local _,node=AddPath(roots,path,rootProvider)
                 node.enabled,node.db=group.enabled,schema.db
             end
             for _,root in ipairs(roots) do
-                if root.productId==provider.id then root.icon=UI.GetProductIcon and UI.GetProductIcon(provider) or first and first.icon or "settings" end
+                if root.productId == rootProvider.id then
+                    local rootView = rootProvider.views and rootProvider.views[1]
+                    root.icon = UI.GetProductIcon and UI.GetProductIcon(rootProvider) or rootView and rootView.icon or "settings"
+                end
             end
         end
     end
@@ -517,7 +522,6 @@ local function Visible(node) return node.visible ~= false end
 local function ClearLayout(nodes)
     for _, node in ipairs(nodes) do
         node.layoutVisible = false
-        node.navigationReset = nil
         if node.children then ClearLayout(node.children) end
     end
 end
@@ -643,7 +647,7 @@ function SettingsHost.CreatePanel(parent, product, host, options)
     serial = serial + 1
     state.viewport = UI.CreateScrollFrame("BootySettingsPanelViewport" .. serial, frame, "UIPanelScrollFrameTemplate")
     state.scrollBar = getglobal(state.viewport:GetName() .. "ScrollBar")
-    if state.scrollBar then UI.RegisterSkinnedScrollBar(state.scrollBar) end
+    UI.ConfigureSettingsScrollBar(state.scrollBar)
     state.page = UI.CreateContainer(nil, state.viewport); state.page.bootyTextSizeDelta = -2
     state.page:SetWidth(1); state.page:SetHeight(1); state.viewport:SetScrollChild(state.page)
     state.RefreshPreviews = function()
@@ -807,41 +811,15 @@ AttachNavigation=function(state,product,host,embedded,geometryOwner)
             if node.children then HideNavigationLabels(node.children) end
         end
     end
-    local function Render(nodes,y,width,sections)
-        for _,node in ipairs(nodes or {}) do
+    local function Render(nodes,y,width)
+        for _,node in ipairs(nodes) do
             if Visible(node) then
                 if node.profileControls then
                     node.layoutVisible=true
                     local view=node.profileView or CreateProfileControls(node,state.page,state)
                     view.Layout(8,y,math.max(1,width-16));y=y-node.height
-                elseif node.field and not node.navigationReset then
+                elseif node.field then
                     y=y-LayoutNavigationField(node,state.page,state,8,y,math.max(1,width-16))
-                elseif sections then
-                    local terminal=true
-                    for _,child in ipairs(node.children) do if child.children then terminal=false;break end end
-                    if terminal then
-                        node.layoutVisible=true
-                        if not node.control then
-                            local section=node
-                            node.control=UI.CreateSettingsSection(state.page,node.text,function()
-                                if not SettingsHost.IsNodeEnabled(section) then return end
-                                Cleanup();section.contentCollapsed=not section.contentCollapsed;state.Reflow()
-                            end)
-                        end
-                        node.control:ClearAllPoints();node.control:SetPoint("TOPLEFT",state.page,"TOPLEFT",0,y)
-                        node.control:SetWidth(width);node.control:Show()
-                        node.control.indicator:SetText(node.contentCollapsed and "+" or "-")
-                        for _,child in ipairs(node.children) do
-                            if child.field and child.field.resetKeys and Visible(child) then
-                                if not child.control then CreateField(child,state.page,state) end
-                                child.navigationReset=true;child.layoutVisible=true
-                                child.control:ClearAllPoints();child.control:SetPoint("TOPRIGHT",node.control,"TOPRIGHT",-26,-3)
-                                child.control:SetWidth(58);child.control:SetHeight(20);child.control:Show()
-                            end
-                        end
-                        y=y-32
-                        if not node.contentCollapsed then y=Render(node.children,y,width,false) end
-                    end
                 end
             end
         end
@@ -850,7 +828,7 @@ AttachNavigation=function(state,product,host,embedded,geometryOwner)
     local function Measure(width)
         state.page:SetWidth(width);ClearLayout(state.tree)
         local selected=state.navigation.GetSelected()
-        local y=selected and Render(selected.children,-4,width,true) or -4
+        local y=selected and Render(selected.children,-4,width) or -4
         HideUnused(state.tree);HideNavigationLabels(state.tree)
         state.page.settingsContentHeight=math.max(1,-y+4)
         return state.page.settingsContentHeight
@@ -870,25 +848,35 @@ AttachNavigation=function(state,product,host,embedded,geometryOwner)
             while section and state.sections[section.key]~=section do section=section.parent end
             state.selectedSection=section and section.key or nil
         end
-        state.toolbar:ClearAllPoints();state.toolbar:SetPoint("TOPLEFT",surface,"TOPLEFT",x,-8)
-        state.toolbar:SetWidth(fullWidth);state.toolbar:SetHeight(64)
-        state.search:ClearAllPoints();state.search:SetPoint("TOPRIGHT",state.toolbar,"TOPRIGHT",0,0)
-        state.search:SetWidth(math.min(300,fullWidth))
-        state.pageTitle:ClearAllPoints();state.pageTitle:SetPoint("TOPLEFT",state.toolbar,"TOPLEFT",0,-34)
-        state.pageTitle:SetWidth(math.max(1,fullWidth-(state.reset and 68 or 0)));state.pageTitle:SetHeight(26)
+        state.toolbar:ClearAllPoints()
+        state.toolbar:SetPoint("TOPLEFT",surface,"TOPLEFT",x,-4)
+        state.toolbar:SetWidth(fullWidth)
+        state.toolbar:SetHeight(28)
+        local gap = 6
+        local searchWidth = math.min(300, math.max(45, math.floor(fullWidth * 0.34)))
+        local resetWidth = state.reset and (fullWidth < 220 and 45 or 58) or 0
+        state.search:ClearAllPoints()
+        state.search:SetPoint("RIGHT",state.toolbar,"RIGHT",0,0)
+        state.search:SetWidth(searchWidth)
+        state.pageTitle:ClearAllPoints()
+        state.pageTitle:SetPoint("LEFT",state.toolbar,"LEFT",0,0)
+        state.pageTitle:SetWidth(math.max(1, fullWidth - searchWidth - resetWidth - gap * (state.reset and 2 or 1)))
+        state.pageTitle:SetHeight(26)
         state.pageTitle:SetText(selected and (selected.navigationText or selected.text) or "No matching settings")
-        if state.reset then state.reset:ClearAllPoints();state.reset:SetPoint("TOPRIGHT",state.toolbar,"TOPRIGHT",0,-34) end
-        local viewHeight=math.max(1,height-80)
-        local contentWidth,contentHeight,overflow,maximum=UI.ResolveScrollLayout(fullWidth,viewHeight,20,Measure)
+        if state.reset then
+            state.reset:ClearAllPoints()
+            state.reset:SetPoint("RIGHT",state.search,"LEFT",-gap,0)
+            state.reset:SetWidth(resetWidth)
+        end
+        local viewHeight=math.max(1,height-38)
+        local gutter = UI.SettingsScrollGutter
+        local contentWidth,contentHeight,overflow,maximum=UI.ResolveScrollLayout(fullWidth,viewHeight,gutter,Measure)
         state.viewportHeight,state.maximumScroll=viewHeight,maximum
-        state.viewport.bootyScrollGutter=overflow and 20 or 0
-        state.viewport:ClearAllPoints();state.viewport:SetPoint("TOPLEFT",surface,"TOPLEFT",x,-76)
+        state.viewport.bootyScrollGutter=overflow and gutter or 0
+        state.viewport:ClearAllPoints();state.viewport:SetPoint("TOPLEFT",surface,"TOPLEFT",x,-34)
         state.viewport:SetWidth(contentWidth);state.viewport:SetHeight(viewHeight)
         state.page:SetWidth(contentWidth);state.page:SetHeight(contentHeight)
-        if state.scrollBar then
-            state.scrollBar:ClearAllPoints();state.scrollBar:SetPoint("TOPLEFT",surface,"TOPLEFT",x+contentWidth+4,-92)
-            state.scrollBar:SetWidth(16);state.scrollBar:SetHeight(math.max(1,viewHeight-32))
-        end
+        UI.LayoutSettingsScrollBar(state.scrollBar,surface,x+contentWidth+3,-46,viewHeight-24)
         UI.ApplyScrollRange(state.viewport,state.scrollBar,maximum)
         if not state.geometryOnly then state.RefreshEnabled() end
     end
@@ -1041,7 +1029,7 @@ function SettingsHost.Open(product, host, providers)
     serial = serial + 1
     state.viewport = UI.CreateScrollFrame("BootySettingsViewport" .. serial, window.content, "UIPanelScrollFrameTemplate")
     state.scrollBar = getglobal(state.viewport:GetName() .. "ScrollBar")
-    if state.scrollBar then UI.RegisterSkinnedScrollBar(state.scrollBar) end
+    UI.ConfigureSettingsScrollBar(state.scrollBar)
     state.viewport:EnableMouseWheel(true)
     state.viewport:SetScript("OnHide", function()
         state.viewport:SetScript("OnUpdate", nil); state.resizeQueued = nil

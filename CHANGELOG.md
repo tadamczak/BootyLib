@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-dev.6 — 2026-12-11
+
+- Fit Settings navigation to its captions and open or close branches by clicking their rows.
+- Place title, Reset and search on one line. Strengthen menu highlights, darken the selected page background and slim both Settings scrollbars.
+
 ## 1.1.0-dev.5 — 2026-12-10
 
 - Declare verified profiling call signatures for safe BootyProfiler timing and heap attribution; gameplay behavior is unchanged.
