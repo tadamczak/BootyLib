@@ -1217,11 +1217,15 @@ function UI.SetAspectCoverTexCoord(image,width,height,left,right,top,bottom)
         top+(1-shownHeight)*spanV/2,top+(1+shownHeight)*spanV/2)
 end
 
-function UI.LayoutPerformanceBackground(image,parent,width,height)
+function UI.LayoutCoverImage(image,parent,width,height,uvBottom)
     width,height=math.max(1,width),math.max(1,height)
     image:ClearAllPoints();image:SetPoint("CENTER",parent,"CENTER",0,0)
     image:SetWidth(width);image:SetHeight(height)
-    UI.SetAspectCoverTexCoord(image,width,height,0,1,0,0.55859375)
+    UI.SetAspectCoverTexCoord(image,width,height,0,1,0,uvBottom or 1)
+end
+
+function UI.LayoutPerformanceBackground(image,parent,width,height)
+    UI.LayoutCoverImage(image,parent,width,height,0.55859375)
 end
 
 function UI.ApplyGoldRadialHighlight(texture)

@@ -144,6 +144,7 @@ Public.ItemIcon = Internal.ItemIcon
 Public.JoinSurfaceEdges = Internal.JoinSurfaceEdges
 Public.KeepTooltipAboveWindows = Internal.KeepTooltipAboveWindows
 Public.LayoutAspectImage = Internal.LayoutAspectImage
+Public.LayoutCoverImage = Internal.LayoutCoverImage
 Public.LayoutFlow = Internal.LayoutFlow
 Public.LayoutPerformanceBackground = Internal.LayoutPerformanceBackground
 Public.LayoutResponsiveCanvas = Internal.LayoutResponsiveCanvas

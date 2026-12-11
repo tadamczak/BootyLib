@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.17 — 2026-12-11
+
+- Provide the Raid view artwork and proportional fill for content backgrounds.
+
 ## 1.1.0-dev.16 — 2026-12-11
 
 - Slightly darken the Settings wall and shorten the left and right fades to black.
