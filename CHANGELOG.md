@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.19 — 2026-12-12
+
+- Support compact standalone Settings headers and a consistent standalone view title.
+
 ## 1.1.0-dev.18 — 2026-12-12
 
 - Provide proportional artwork cropping for panels whose size follows native window anchors.

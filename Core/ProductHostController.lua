@@ -114,7 +114,8 @@ function ProductHost.Create(product, options)
     local function CreateWindow(definition)
         local id = definition.id
         local window = UI.Window.Create({ name = product.name .. "View" .. id .. instance,
-            title = definition.title or (table.getn(product.views) == 1 and product.name or definition.label),
+            title = (host.standalone and product.standaloneViewTitle) or definition.title
+                or (table.getn(product.views) == 1 and product.name or definition.label),
             icon = definition.icon, plainHeader = true, compact = true, minimizedWidth = 400, owner = false,
             viewportWidthInset = 8, viewportHeightInset = 34,
             attach = function() end,

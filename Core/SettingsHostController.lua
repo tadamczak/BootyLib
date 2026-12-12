@@ -1004,8 +1004,12 @@ function SettingsHost.Open(product, host, providers)
             state.viewport:SetScript("OnUpdate", ResizeSettingsTick)
         end
     end
+    local compactHeader = product.compactSettingsHeader and not host.integrated
+    local titleBarHeight = compactHeader and 22 or 26
     window = UI.Window.Create({name = product.name .. "SettingsWindow", title = product.name .. " Settings", icon = "settings", compact = true, plainHeader = true, owner = host.window,
-        viewportWidthInset = 16, viewportHeightInset = 74,
+        titleBarHeight = titleBarHeight, titleFontDelta = compactHeader and -2 or nil,
+        windowButtonSize = compactHeader and 16 or nil, minimizedWidth = compactHeader and 240 or nil,
+        viewportWidthInset = 16, viewportHeightInset = titleBarHeight + 48,
         attach = function(_, content)
             state.toolbar:SetParent(content); state.toolbar:SetPoint("TOPLEFT", content, "TOPLEFT", 4, -2); state.toolbar:SetPoint("TOPRIGHT", content, "TOPRIGHT", -4, -2)
             state.viewport:SetParent(content); state.viewport:SetPoint("TOPLEFT", content, "TOPLEFT", 4, -36); state.viewport:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", -4, 4)

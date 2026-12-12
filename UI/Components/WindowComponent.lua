@@ -109,22 +109,31 @@ function Window.Create(options)
 
     local titleBar = Booty.UI.Internal.CreateContainer(nil, window)
     titleBar:SetFrameLevel(window:GetFrameLevel() + 1)
+    local titleBarHeight = options.titleBarHeight or (options.plainHeader and 26 or (options.compact and 28 or 36))
     local function ApplyTitleBarGeometry(minimized)
         local inset = (minimized or options.plainHeader) and -4 or -8
         titleBar:ClearAllPoints(); titleBar:SetPoint("TOPLEFT", window, "TOPLEFT", 4, inset); titleBar:SetPoint("TOPRIGHT", window, "TOPRIGHT", -4, inset)
-        titleBar:SetHeight(minimized and (Window.MinimizedHeight - 8) or (options.plainHeader and 26 or (options.compact and 28 or 36)))
+        titleBar:SetHeight(minimized and (Window.MinimizedHeight - 8) or titleBarHeight)
     end
     ApplyTitleBarGeometry(false)
     if not options.plainHeader then
         Booty.UI.Internal.RegisterSkinnedSurface(titleBar, "title", { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } }, { 0.025, 0.022, 0.018, 0.98 }, { 0.42, 0.42, 0.40, 1 })
     end
     local title = Booty.UI.Internal.CreateHeading(titleBar, "", options.compact and 3 or 1, "gold", options.icon or "settings")
-    if options.compact then local font, size, flags = title:GetFont(); title:SetFont(font, size - 1, flags) end
+    local titleFontDelta = options.titleFontDelta or (options.compact and -1)
+    if titleFontDelta then
+        local font, size, flags = title:GetFont()
+        title:SetFont(font, size + titleFontDelta, flags)
+    end
     title:SetPoint("LEFT", titleBar, "LEFT", options.plainHeader and 4 or 8, 0); title:SetText(options.title)
     local close = Booty.UI.Internal.CreateWindowButton(titleBar, nil, "close")
     close:SetPoint("RIGHT", titleBar, "RIGHT", -4, 0)
     local minimize = Booty.UI.Internal.CreateWindowButton(titleBar, nil, "minimize")
     minimize:SetPoint("RIGHT", close, "LEFT", -4, 0)
+    if options.windowButtonSize then
+        close:SetWidth(options.windowButtonSize); close:SetHeight(options.windowButtonSize)
+        minimize:SetWidth(options.windowButtonSize); minimize:SetHeight(options.windowButtonSize)
+    end
     local settings
     if options.onSettings then
         settings = Booty.UI.Internal.CreateSettingsButton(titleBar)
