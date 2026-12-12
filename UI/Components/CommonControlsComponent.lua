@@ -1209,20 +1209,20 @@ function UI.CreateArtworkFade(parent, artwork, allEdges)
         return texture
     end
 
-    local top = Shade("VERTICAL", "TOPLEFT", "TOPRIGHT", 0, 1)
+    local edgeOpacity = allEdges and 0.4 or 1
+    local top = Shade("VERTICAL", "TOPLEFT", "TOPRIGHT", 0, edgeOpacity)
     local bottom, left, right
     if allEdges then
-        bottom = Shade("VERTICAL", "BOTTOMLEFT", "BOTTOMRIGHT", 1, 0)
-        left = Shade("HORIZONTAL", "TOPLEFT", "BOTTOMLEFT", 1, 0)
-        right = Shade("HORIZONTAL", "TOPRIGHT", "BOTTOMRIGHT", 0, 1)
+        bottom = Shade("VERTICAL", "BOTTOMLEFT", "BOTTOMRIGHT", edgeOpacity, 0)
+        left = Shade("HORIZONTAL", "TOPLEFT", "BOTTOMLEFT", edgeOpacity, 0)
+        right = Shade("HORIZONTAL", "TOPRIGHT", "BOTTOMRIGHT", 0, edgeOpacity)
     end
 
     return function(width, height)
-        -- Opposing vertical fades leave room for the center of a short header.
-        local verticalDepth = math.min(240, height / (allEdges and 4 or 2))
+        local verticalDepth = math.min(allEdges and 36 or 240, height / 2)
         top:SetHeight(verticalDepth)
         if allEdges then
-            local horizontalDepth = math.min(240, width / 2)
+            local horizontalDepth = math.min(360, width / 2)
             bottom:SetHeight(verticalDepth)
             left:SetWidth(horizontalDepth)
             right:SetWidth(horizontalDepth)

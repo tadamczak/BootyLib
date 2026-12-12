@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.24 — 2026-12-12
+
+- Keep the standalone Raider title and crossed swords above the sky when the window opens or regains focus, and blend the sky gently on all four sides.
+
 ## 1.1.0-dev.23 — 2026-12-12
 
 - Show the complete sky behind the standard standalone Raider title. Share the Raid artwork's fade with all four header edges.

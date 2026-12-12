@@ -96,8 +96,9 @@ end
 local function CreateHeaderArtwork(window, titleBar, content, source)
     local UI = Booty.UI.Internal
     local bounds = UI.CreateContainer(nil, content)
-    bounds:SetFrameLevel(content:GetFrameLevel())
-    titleBar:SetFrameLevel(content:GetFrameLevel() + 2)
+    -- The artwork is a child of content, so window chrome needs the next level.
+    if UI.WindowStack then UI.WindowStack.SetRelativeLevel(titleBar, 3)
+    else titleBar:SetFrameLevel(bounds:GetFrameLevel() + 1) end
 
     local artwork = UI.CreateAspectImage(bounds, source.path, source.aspect)
     artwork:SetAllPoints(bounds)

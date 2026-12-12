@@ -92,6 +92,11 @@ function Stack.Track(frame)
     end
     return frame
 end
+function Stack.SetRelativeLevel(frame, offset)
+    Stack.Track(frame)
+    frame.bootyStackLevelOffset = math.max(0, math.min(100, offset))
+    frame:SetFrameLevel(frame:GetParent():GetFrameLevel() + frame.bootyStackLevelOffset)
+end
 local function CaptureTree(frame, root)
     if frame ~= root and frame.bootyWindowStackRecord and frame.bootyWindowStackRecord.kind == "window" then return end
     Stack.Track(frame)
