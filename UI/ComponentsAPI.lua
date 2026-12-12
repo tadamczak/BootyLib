@@ -68,6 +68,7 @@ Public.CreateMessageFrame = Internal.CreateMessageFrame
 Public.CreateModel = Internal.CreateModel
 Public.CreateNativeActionButtonFeedback = Internal.CreateNativeActionButtonFeedback
 Public.CreateNoteDisplay = Internal.CreateNoteDisplay
+Public.CreateProductAboutPanel = Internal.CreateProductAboutPanel
 Public.CreatePerformanceBackground = Internal.CreatePerformanceBackground
 Public.CreateProjectLeftAccent = Internal.CreateProjectLeftAccent
 Public.CreateReadOnlyDialog = Internal.CreateReadOnlyDialog

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.20 — 2026-12-12
+
+- Share the About panel design and support views available only in standalone hosts.
+
 ## 1.1.0-dev.19 — 2026-12-12
 
 - Support compact standalone Settings headers and a consistent standalone view title.

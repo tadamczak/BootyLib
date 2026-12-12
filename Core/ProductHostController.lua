@@ -36,6 +36,9 @@ function ProductHost.Create(product, options)
     if host.standalone then host.windows = windows end
     local definitions = {}
     for _, definition in ipairs(product.views or {}) do definitions[definition.id] = definition end
+    if host.standalone then
+        for _, definition in ipairs(product.standaloneViews or {}) do definitions[definition.id] = definition end
+    end
     host.Print = options.Print or function(message)
         if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
             DEFAULT_CHAT_FRAME:AddMessage("|cffe0b95a[" .. product.name .. "]|r " .. tostring(message))
