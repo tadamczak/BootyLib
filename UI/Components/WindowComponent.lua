@@ -103,49 +103,25 @@ local function CreateHeaderArtwork(window, titleBar, content, source)
     artwork:SetAllPoints(bounds)
     local tint = source.tint or 1
     artwork:SetVertexColor(tint, tint, tint, 1)
-
-    local function Shade(axis, first, second, startAlpha, endAlpha)
-        local texture = UI.CreateTexture(bounds, nil, "BORDER")
-        texture:SetTexture("Interface\\Buttons\\WHITE8X8")
-        texture:SetGradientAlpha(axis, 0, 0, 0, startAlpha, 0, 0, 0, endAlpha)
-        texture:SetPoint(first, bounds, first, 0, 0)
-        texture:SetPoint(second, bounds, second, 0, 0)
-        return texture
-    end
-    local leftShade = Shade("HORIZONTAL", "TOPLEFT", "BOTTOMLEFT", 0.88, 0)
-    local rightShade = Shade("HORIZONTAL", "TOPRIGHT", "BOTTOMRIGHT", 0, 0.88)
-    local topShade = Shade("VERTICAL", "TOPLEFT", "TOPRIGHT", 0, 0.70)
-
-    local wordmark
-    if source.wordmarkPath then
-        wordmark = UI.CreateAspectImage(bounds, source.wordmarkPath, source.wordmarkAspect, 1, 1, "OVERLAY")
-        wordmark:SetVertexColor(1, 1, 1, 1)
-        wordmark:SetPoint("CENTER", titleBar, "CENTER", 0, 0)
-        wordmark:SetHeight(source.wordmarkHeight)
-        wordmark:SetWidth(source.wordmarkHeight * source.wordmarkAspect)
-    end
+    local layoutFade = UI.CreateArtworkFade(bounds, artwork, true)
 
     local lastWidth, lastHeight
-    local function UpdateCrop()
+    local function UpdateFade()
         local width, height = bounds:GetWidth(), bounds:GetHeight()
         if not width or not height or width <= 0 or height <= 0
             or width == lastWidth and height == lastHeight then return end
-        UI.SetAspectCoverTexCoord(artwork, width, height, 0, 1, 0, 1)
-        local edgeWidth = math.min(100, width / 5)
-        leftShade:SetWidth(edgeWidth)
-        rightShade:SetWidth(edgeWidth)
-        topShade:SetHeight(math.min(10, height / 4))
+        layoutFade(width, height)
         lastWidth, lastHeight = width, height
     end
-    bounds:SetScript("OnSizeChanged", UpdateCrop)
-    bounds:SetScript("OnShow", UpdateCrop)
+    bounds:SetScript("OnSizeChanged", UpdateFade)
+    bounds:SetScript("OnShow", UpdateFade)
     window.BindHeaderArtwork = function(separatorOwner)
         bounds:ClearAllPoints()
         bounds:SetPoint("TOPLEFT", window, "TOPLEFT", 4, -4)
         bounds:SetPoint("BOTTOMRIGHT", separatorOwner, "BOTTOMRIGHT", 0, 0)
-        UpdateCrop()
+        UpdateFade()
     end
-    window.headerArtwork, window.headerWordmark = artwork, wordmark
+    window.headerArtwork = artwork
 end
 
 function Window.Create(options)
@@ -164,19 +140,17 @@ function Window.Create(options)
 
     local titleBar = Booty.UI.Internal.CreateContainer(nil, window)
     titleBar:SetFrameLevel(window:GetFrameLevel() + 1)
-    local title
     local titleBarHeight = options.titleBarHeight or (options.plainHeader and 26 or (options.compact and 28 or 36))
     local function ApplyTitleBarGeometry(minimized)
         local inset = (minimized or options.plainHeader) and -4 or -8
         titleBar:ClearAllPoints(); titleBar:SetPoint("TOPLEFT", window, "TOPLEFT", 4, inset); titleBar:SetPoint("TOPRIGHT", window, "TOPRIGHT", -4, inset)
         titleBar:SetHeight(minimized and (Window.MinimizedHeight - 8) or titleBarHeight)
-        if title and options.headerArtwork then title:SetAlpha(minimized and 1 or 0) end
     end
     ApplyTitleBarGeometry(false)
     if not options.plainHeader then
         Booty.UI.Internal.RegisterSkinnedSurface(titleBar, "title", { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } }, { 0.025, 0.022, 0.018, 0.98 }, { 0.42, 0.42, 0.40, 1 })
     end
-    title = Booty.UI.Internal.CreateHeading(titleBar, "", options.compact and 3 or 1, "gold", options.icon or "settings")
+    local title = Booty.UI.Internal.CreateHeading(titleBar, "", options.compact and 3 or 1, "gold", options.icon or "settings")
     local titleFontDelta = options.titleFontDelta or (options.compact and -1)
     if titleFontDelta then
         local font, size, flags = title:GetFont()
@@ -184,11 +158,6 @@ function Window.Create(options)
     end
     title:SetPoint("LEFT", titleBar, "LEFT", options.plainHeader and 4 or 8, 0)
     title:SetText(options.title)
-    if options.headerArtwork then
-        title:SetAlpha(0)
-        title.bootyHeadingIcon:ClearAllPoints()
-        title.bootyHeadingIcon:SetPoint("LEFT", titleBar, "LEFT", 4, 0)
-    end
     local close = Booty.UI.Internal.CreateWindowButton(titleBar, nil, "close")
     close:SetPoint("RIGHT", titleBar, "RIGHT", -4, 0)
     local minimize = Booty.UI.Internal.CreateWindowButton(titleBar, nil, "minimize")

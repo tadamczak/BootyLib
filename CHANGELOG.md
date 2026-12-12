@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.23 — 2026-12-12
+
+- Show the complete sky behind the standard standalone Raider title. Share the Raid artwork's fade with all four header edges.
+
 ## 1.1.0-dev.22 — 2026-12-12
 
 - Fill the standalone Raider header up to the separator and shade the sky independently of the centered gold wordmark.

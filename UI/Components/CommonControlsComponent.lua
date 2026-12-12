@@ -1199,6 +1199,37 @@ function UI.CreateAspectImage(parent,path,aspect,alpha,uvBottom,layer)
     return image
 end
 
+function UI.CreateArtworkFade(parent, artwork, allEdges)
+    local function Shade(axis, first, second, startAlpha, endAlpha)
+        local texture = UI.CreateTexture(parent, nil, "BORDER")
+        texture:SetTexture(1, 1, 1, 1)
+        texture:SetGradientAlpha(axis, 0, 0, 0, startAlpha, 0, 0, 0, endAlpha)
+        texture:SetPoint(first, artwork, first, 0, 0)
+        texture:SetPoint(second, artwork, second, 0, 0)
+        return texture
+    end
+
+    local top = Shade("VERTICAL", "TOPLEFT", "TOPRIGHT", 0, 1)
+    local bottom, left, right
+    if allEdges then
+        bottom = Shade("VERTICAL", "BOTTOMLEFT", "BOTTOMRIGHT", 1, 0)
+        left = Shade("HORIZONTAL", "TOPLEFT", "BOTTOMLEFT", 1, 0)
+        right = Shade("HORIZONTAL", "TOPRIGHT", "BOTTOMRIGHT", 0, 1)
+    end
+
+    return function(width, height)
+        -- Opposing vertical fades leave room for the center of a short header.
+        local verticalDepth = math.min(240, height / (allEdges and 4 or 2))
+        top:SetHeight(verticalDepth)
+        if allEdges then
+            local horizontalDepth = math.min(240, width / 2)
+            bottom:SetHeight(verticalDepth)
+            left:SetWidth(horizontalDepth)
+            right:SetWidth(horizontalDepth)
+        end
+    end
+end
+
 function UI.LayoutAspectImage(image,parent,width,height,relativePoint,x,y)
     local resolvedWidth=math.min(math.max(1,width),math.max(1,height)*image.bootyImageAspect)
     image:ClearAllPoints();image:SetPoint("CENTER",parent,relativePoint or "CENTER",x or 0,y or 0)
