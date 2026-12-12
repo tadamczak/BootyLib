@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.22 — 2026-12-12
+
+- Fill the standalone Raider header up to the separator and shade the sky independently of the centered gold wordmark.
+
 ## 1.1.0-dev.21 — 2026-12-12
 
 - Support standalone header artwork and product-owned minimum window heights.

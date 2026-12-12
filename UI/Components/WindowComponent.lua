@@ -93,6 +93,61 @@ function Window.ApplyResizableProjectSurface(frame, edgeSize, artworkSuppliesBor
     frame:SetBackdropBorderColor(unpack(color or projectBorderColor))
 end
 
+local function CreateHeaderArtwork(window, titleBar, content, source)
+    local UI = Booty.UI.Internal
+    local bounds = UI.CreateContainer(nil, content)
+    bounds:SetFrameLevel(content:GetFrameLevel())
+    titleBar:SetFrameLevel(content:GetFrameLevel() + 2)
+
+    local artwork = UI.CreateAspectImage(bounds, source.path, source.aspect)
+    artwork:SetAllPoints(bounds)
+    local tint = source.tint or 1
+    artwork:SetVertexColor(tint, tint, tint, 1)
+
+    local function Shade(axis, first, second, startAlpha, endAlpha)
+        local texture = UI.CreateTexture(bounds, nil, "BORDER")
+        texture:SetTexture("Interface\\Buttons\\WHITE8X8")
+        texture:SetGradientAlpha(axis, 0, 0, 0, startAlpha, 0, 0, 0, endAlpha)
+        texture:SetPoint(first, bounds, first, 0, 0)
+        texture:SetPoint(second, bounds, second, 0, 0)
+        return texture
+    end
+    local leftShade = Shade("HORIZONTAL", "TOPLEFT", "BOTTOMLEFT", 0.88, 0)
+    local rightShade = Shade("HORIZONTAL", "TOPRIGHT", "BOTTOMRIGHT", 0, 0.88)
+    local topShade = Shade("VERTICAL", "TOPLEFT", "TOPRIGHT", 0, 0.70)
+
+    local wordmark
+    if source.wordmarkPath then
+        wordmark = UI.CreateAspectImage(bounds, source.wordmarkPath, source.wordmarkAspect, 1, 1, "OVERLAY")
+        wordmark:SetVertexColor(1, 1, 1, 1)
+        wordmark:SetPoint("CENTER", titleBar, "CENTER", 0, 0)
+        wordmark:SetHeight(source.wordmarkHeight)
+        wordmark:SetWidth(source.wordmarkHeight * source.wordmarkAspect)
+    end
+
+    local lastWidth, lastHeight
+    local function UpdateCrop()
+        local width, height = bounds:GetWidth(), bounds:GetHeight()
+        if not width or not height or width <= 0 or height <= 0
+            or width == lastWidth and height == lastHeight then return end
+        UI.SetAspectCoverTexCoord(artwork, width, height, 0, 1, 0, 1)
+        local edgeWidth = math.min(100, width / 5)
+        leftShade:SetWidth(edgeWidth)
+        rightShade:SetWidth(edgeWidth)
+        topShade:SetHeight(math.min(10, height / 4))
+        lastWidth, lastHeight = width, height
+    end
+    bounds:SetScript("OnSizeChanged", UpdateCrop)
+    bounds:SetScript("OnShow", UpdateCrop)
+    window.BindHeaderArtwork = function(separatorOwner)
+        bounds:ClearAllPoints()
+        bounds:SetPoint("TOPLEFT", window, "TOPLEFT", 4, -4)
+        bounds:SetPoint("BOTTOMRIGHT", separatorOwner, "BOTTOMRIGHT", 0, 0)
+        UpdateCrop()
+    end
+    window.headerArtwork, window.headerWordmark = artwork, wordmark
+end
+
 function Window.Create(options)
     local view
     local window = Booty.UI.Internal.CreateContainer(options.name, UIParent)
@@ -129,7 +184,11 @@ function Window.Create(options)
     end
     title:SetPoint("LEFT", titleBar, "LEFT", options.plainHeader and 4 or 8, 0)
     title:SetText(options.title)
-    if options.headerArtwork then title:SetAlpha(0) end
+    if options.headerArtwork then
+        title:SetAlpha(0)
+        title.bootyHeadingIcon:ClearAllPoints()
+        title.bootyHeadingIcon:SetPoint("LEFT", titleBar, "LEFT", 4, 0)
+    end
     local close = Booty.UI.Internal.CreateWindowButton(titleBar, nil, "close")
     close:SetPoint("RIGHT", titleBar, "RIGHT", -4, 0)
     local minimize = Booty.UI.Internal.CreateWindowButton(titleBar, nil, "minimize")
@@ -152,34 +211,7 @@ function Window.Create(options)
     content.bootyUseNativeSurface = false
     Booty.UI.Internal.RegisterSkinnedSurface(content, "content", options.plainHeader and windowBackdrop or { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } }, { 0.02, 0.02, 0.02, 1 }, options.plainHeader and {0.68,0.54,0.27,1} or { 0.36, 0.36, 0.34, 1 })
     if options.plainHeader then Booty.UI.Internal.JoinSurfaceEdges(content, true, false) end
-    if options.headerArtwork then
-        local UI = Booty.UI.Internal
-        local source = options.headerArtwork
-        local bounds = UI.CreateContainer(nil, content)
-        local artwork = UI.CreateAspectImage(bounds, source.path, source.aspect, 1, 1, "ARTWORK")
-        artwork:SetAllPoints(bounds)
-        local tint = source.tint or 1
-        artwork:SetVertexColor(tint, tint, tint, 1)
-        bounds:SetFrameLevel(content:GetFrameLevel())
-        titleBar:SetFrameLevel(content:GetFrameLevel() + 2)
-        local lastWidth, lastHeight
-        local function UpdateCrop()
-            local width, height = bounds:GetWidth(), bounds:GetHeight()
-            if not width or not height or width <= 0 or height <= 0
-                or width == lastWidth and height == lastHeight then return end
-            UI.SetAspectCoverTexCoord(artwork, width, height, 0, 1, 0, 1)
-            lastWidth, lastHeight = width, height
-        end
-        bounds:SetScript("OnSizeChanged", UpdateCrop)
-        bounds:SetScript("OnShow", UpdateCrop)
-        window.BindHeaderArtwork = function(separatorOwner)
-            bounds:ClearAllPoints()
-            bounds:SetPoint("TOPLEFT", window, "TOPLEFT", 4, -4)
-            bounds:SetPoint("BOTTOMRIGHT", separatorOwner, "BOTTOMRIGHT", 0, 0)
-            UpdateCrop()
-        end
-        window.headerArtwork = artwork
-    end
+    if options.headerArtwork then CreateHeaderArtwork(window, titleBar, content, options.headerArtwork) end
     local resize = Booty.UI.Internal.CreateResizeGrip(window)
     if options.compact then
         resize.texture:Hide(); resize:ClearAllPoints(); resize:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", 0, 0)

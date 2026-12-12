@@ -913,7 +913,7 @@ local function ApplySurface(entry)
         t[1]:Hide(); t[3]:Hide(); t[4]:Hide(); t[5]:Hide(); t[6]:Hide(); t[7]:Hide(); t[9]:Hide()
         t[2]:ClearAllPoints(); t[2]:SetPoint("TOPLEFT",frame,"TOPLEFT",-(frame.bootyBorderOutsetLeft or 0),0); t[2]:SetPoint("TOPRIGHT",frame,"TOPRIGHT",frame.bootyBorderOutsetRight or 0,0)
         t[8]:ClearAllPoints(); t[8]:SetPoint("BOTTOMLEFT",frame,"BOTTOMLEFT",-(frame.bootyBorderOutsetLeft or 0),0); t[8]:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",frame.bootyBorderOutsetRight or 0,0)
-        if entry.kind == "title" then
+        if entry.kind == "title" or frame.bootyTransparentToolbarFill then
             -- Omit the black inner bevel authored above the visible separator.
             t[8]:SetTexCoord(6/32, 26/32, 29/32, 1); t[8]:SetHeight(3)
         end
