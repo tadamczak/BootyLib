@@ -927,6 +927,10 @@ local function ApplySurface(entry)
     if frame.bootySurfaceBorderHidden then
         SetNineSliceShown(entry.classicSkin, false); frame:SetBackdropBorderColor(0,0,0,0)
     end
+    if frame.bootyTransparentToolbarFill then
+        if entry.classicFill then entry.classicFill:Hide() end
+        frame:SetBackdropColor(0,0,0,0)
+    end
 end
 
 local function ApplyNavigation(entry)

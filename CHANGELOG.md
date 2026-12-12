@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.21 — 2026-12-12
+
+- Support standalone header artwork and product-owned minimum window heights.
+
 ## 1.1.0-dev.20 — 2026-12-12
 
 - Share the About panel design and support views available only in standalone hosts.

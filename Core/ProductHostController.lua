@@ -38,6 +38,11 @@ function ProductHost.Create(product, options)
     for _, definition in ipairs(product.views or {}) do definitions[definition.id] = definition end
     if host.standalone then
         for _, definition in ipairs(product.standaloneViews or {}) do definitions[definition.id] = definition end
+        if product.standaloneHeaderArtwork then
+            host.BindHeaderArtwork = function(separatorOwner)
+                host.window.BindHeaderArtwork(separatorOwner)
+            end
+        end
     end
     host.Print = options.Print or function(message)
         if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
@@ -102,7 +107,7 @@ function ProductHost.Create(product, options)
         local maxWidth = math.max(1, math.min(definition.maxWidth or 1400, screenWidth - 24))
         local maxHeight = math.max(1, math.min(definition.maxHeight or 1000, screenHeight - 24))
         local minWidth = math.min(definition.minWidth or 350, maxWidth)
-        local minHeight = math.min(definition.minHeight or 300, maxHeight)
+        local minHeight = math.min((host.standalone and product.standaloneMinHeight) or definition.minHeight or 300, maxHeight)
         window:SetMinResize(minWidth, minHeight); window:SetMaxResize(maxWidth, maxHeight)
         local width = Finite(geometry.width) and geometry.width or definition.width or 900
         local height = Finite(geometry.height) and geometry.height or definition.height or 620
@@ -119,7 +124,9 @@ function ProductHost.Create(product, options)
         local window = UI.Window.Create({ name = product.name .. "View" .. id .. instance,
             title = (host.standalone and product.standaloneViewTitle) or definition.title
                 or (table.getn(product.views) == 1 and product.name or definition.label),
-            icon = definition.icon, plainHeader = true, compact = true, minimizedWidth = 400, owner = false,
+            icon = (host.standalone and product.standaloneViewIcon) or definition.icon,
+            headerArtwork = host.standalone and product.standaloneHeaderArtwork,
+            plainHeader = true, compact = true, minimizedWidth = 400, owner = false,
             viewportWidthInset = 8, viewportHeightInset = 34,
             attach = function() end,
             update = function() RequestResize(id) end,
@@ -215,11 +222,10 @@ function ProductHost.Create(product, options)
             end
             if window.minimized and minimize then Invoke(minimize, minimize:GetScript("OnClick")) end
             if geometrySource and geometrySource~=window then
-                local left,bottom=geometrySource:GetLeft(),geometrySource:GetBottom()
-                window:SetWidth(geometrySource:GetWidth());window:SetHeight(geometrySource:GetHeight())
-                if Finite(left) and Finite(bottom) then
-                    window:ClearAllPoints();window:SetPoint("BOTTOMLEFT",UIParent,"BOTTOMLEFT",left,bottom)
-                end
+                RestoreBounds(window, definition, {
+                    width=geometrySource:GetWidth(), height=geometrySource:GetHeight(),
+                    left=geometrySource:GetLeft(), bottom=geometrySource:GetBottom(),
+                })
             end
             window:SetScript("OnUpdate", nil)
             window.content:Show(); window.resizeGrip:Show(); window:Show(); window:Raise()

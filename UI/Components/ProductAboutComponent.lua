@@ -1,9 +1,12 @@
 local UI = BootyLib.UI.ComponentsAPI
 
 function BootyLib.UI.Internal.CreateProductAboutPanel(page, options)
-    local title = UI.CreateHeading(page, "About", 1, "gold", "about")
-    title:SetPoint("TOPLEFT", page, "TOPLEFT", 6, -10)
-    title:Show()
+    local title
+    if options.showHeading ~= false then
+        title = UI.CreateHeading(page, "About", 1, "gold", "about")
+        title:SetPoint("TOPLEFT", page, "TOPLEFT", 6, -10)
+        title:Show()
+    end
     local artwork = UI.CreateTexture(page, nil, "ARTWORK")
     artwork:SetPoint("RIGHT", page, "RIGHT", -4, 0)
     UI.SetTextureSource(artwork, "Interface\\AddOns\\BootyLib\\Textures\\AboutArtwork", 0.066, 0.934, 0, 1)

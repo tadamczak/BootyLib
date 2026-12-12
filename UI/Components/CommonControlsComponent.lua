@@ -1446,8 +1446,9 @@ function UI.LayoutFlow(parent, controls, x, top, width, gap)
     end
     return y+rowHeight
 end
-function UI.CreateToolbarSurface(parent, topBorder, bottomBorder)
+function UI.CreateToolbarSurface(parent, topBorder, bottomBorder, transparentFill)
     local toolbar = UI.CreateContainer(nil, parent)
+    toolbar.bootyTransparentToolbarFill = transparentFill
     local backdrop={ bgFile = "Interface\\Buttons\\WHITE8X8" }
     toolbar:SetBackdrop(backdrop)
     toolbar:SetBackdropColor(0.025, 0.022, 0.016, 0.72)
