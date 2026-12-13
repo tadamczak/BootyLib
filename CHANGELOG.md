@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.38 — 2026-12-14
+
+- Allow unfilled inset tables to keep the shared border.
+
 ## 1.1.0-dev.37 — 2026-12-14
 
 - Enable profile Save only when the loaded settings have changed.

@@ -1095,13 +1095,13 @@ local insetSurfaces = {
     inset = {compactBackdrop, {0.035, 0.035, 0.03, 1}, {0.38, 0.34, 0.24, 1}},
 }
 
-function UI.ApplyInsetSurface(frame, role)
+function UI.ApplyInsetSurface(frame, role, transparentFill)
     local style = insetSurfaces[role]
     if style[4] then
         UI.RegisterSkinnedSurface(frame, style[4], style[1], style[2], style[3])
     else
         frame:SetBackdrop(style[1])
-        frame:SetBackdropColor(unpack(style[2]))
+        frame:SetBackdropColor(unpack(transparentFill and transparent or style[2]))
         frame:SetBackdropBorderColor(unpack(style[3]))
     end
 end
