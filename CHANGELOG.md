@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.32 — 2026-12-13
+
+- Render repeating body artwork with bounded texture coordinates and share the Settings stone backdrop with the Raid Stats menu.
+
 ## 1.1.0-dev.31 — 2026-12-13
 
 - Share input borders and compact dialog headers, and show item tooltips on linked text.

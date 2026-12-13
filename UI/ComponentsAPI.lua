@@ -78,6 +78,7 @@ Public.CreateResponsiveCanvas = Internal.CreateResponsiveCanvas
 Public.CreateScrollFrame = Internal.CreateScrollFrame
 Public.LayoutSettingsField = Internal.LayoutSettingsField
 Public.CreateSettingsNavigation = Internal.CreateSettingsNavigation
+Public.CreateStoneWall = Internal.CreateStoneWall
 Public.CreateSettingsSection = Internal.CreateSettingsSection
 Public.CreateSettingsContent = Internal.CreateSettingsContent
 Public.CreateSearchBox = Internal.CreateSearchBox

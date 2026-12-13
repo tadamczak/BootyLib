@@ -18,6 +18,27 @@ local function CreateWallShade(frame, axis, firstCorner, secondCorner, startAlph
     return shade
 end
 
+function UI.CreateStoneWall(parent)
+    local wall = UI.CreateContainer(nil, parent)
+    if UI.WindowStack then UI.WindowStack.SetRelativeLevel(wall, 0)
+    else wall:SetFrameLevel(parent:GetFrameLevel()) end
+    wall:SetBackdrop(wallBackdrop)
+    wall:SetBackdropColor(wallTint, wallTint, wallTint, 1)
+    local left = CreateWallShade(wall, "HORIZONTAL", "TOPLEFT", "BOTTOMLEFT", wallSideOpacity, 0)
+    local right = CreateWallShade(wall, "HORIZONTAL", "TOPRIGHT", "BOTTOMRIGHT", 0, wallSideOpacity)
+    local top = CreateWallShade(wall, "VERTICAL", "TOPLEFT", "TOPRIGHT", 0, wallEndOpacity)
+    local bottom = CreateWallShade(wall, "VERTICAL", "BOTTOMLEFT", "BOTTOMRIGHT", wallEndOpacity, 0)
+    local function LayoutShades()
+        local width, height = UI.GetFrameSpan(wall)
+        local sideDepth = math.min(64, math.max(0, width or 0) / 6)
+        local endDepth = math.min(90, math.max(0, height or 0) / 4)
+        left:SetWidth(sideDepth); right:SetWidth(sideDepth)
+        top:SetHeight(endDepth); bottom:SetHeight(endDepth)
+    end
+    wall:SetScript("OnSizeChanged", LayoutShades)
+    return wall, LayoutShades
+end
+
 function UI.CreateSettingsSection(parent,text,onToggle)
     local row=UI.CreateControl(nil,parent);row:SetHeight(26)
     row.label=UI.CreateHeading(row,text,3,"gold")
@@ -46,23 +67,9 @@ function UI.CreateSettingsNavigation(parent, roots, options)
     page.bootyTextSizeDelta = -2; page:SetWidth(1); page:SetHeight(1)
     viewport:SetScrollChild(page)
     local backgroundParent = options.backgroundParent or parent
-    local menuFill = UI.CreateContainer(nil, backgroundParent)
+    local menuFill, LayoutWallShade = UI.CreateStoneWall(backgroundParent)
     menuFill:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
     menuFill:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, 0)
-    menuFill:SetBackdrop(wallBackdrop)
-    menuFill:SetBackdropColor(wallTint, wallTint, wallTint, 1)
-    local leftShade = CreateWallShade(menuFill, "HORIZONTAL", "TOPLEFT", "BOTTOMLEFT", wallSideOpacity, 0)
-    local rightShade = CreateWallShade(menuFill, "HORIZONTAL", "TOPRIGHT", "BOTTOMRIGHT", 0, wallSideOpacity)
-    local topShade = CreateWallShade(menuFill, "VERTICAL", "TOPLEFT", "TOPRIGHT", 0, wallEndOpacity)
-    local bottomShade = CreateWallShade(menuFill, "VERTICAL", "BOTTOMLEFT", "BOTTOMRIGHT", wallEndOpacity, 0)
-    local function LayoutWallShade()
-        local width, height = UI.GetFrameSpan(menuFill)
-        local sideDepth = math.min(64, (width or 0) / 6)
-        local endDepth = math.min(90, (height or 0) / 4)
-        leftShade:SetWidth(sideDepth); rightShade:SetWidth(sideDepth)
-        topShade:SetHeight(endDepth); bottomShade:SetHeight(endDepth)
-    end
-    menuFill:SetScript("OnSizeChanged", LayoutWallShade)
     local contentBounds = UI.CreateContainer(nil, backgroundParent)
     contentBounds:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
     local graphite = {path = graphitePath, aspect = 16 / 9, uvRight = 896 / 1024, uvBottom = 504 / 512,
