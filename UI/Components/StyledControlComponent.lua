@@ -253,13 +253,17 @@ function UI.StyleWarmListRow(button, selected)
 end
 
 local selectableTableColor={1,1,1}
-function UI.SelectableTableRowEnter()
-    this.bootyTableRowHovered=true;this.bootyTableRowHover:Show()
-    if this.bootyTableRowSelected then this.bootyTableRowSelection:SetAlpha(1) end
+local selectableTableHoverAlpha=0.07
+function UI.SelectableTableRowEnter(row)
+    row=row or this
+    row.bootyTableRowHovered=true;row.bootyTableRowHover:Show()
+    if row.bootyTableRowSelected then row.bootyTableRowSelection:SetAlpha(1) end
+    return selectableTableHoverAlpha
 end
-function UI.SelectableTableRowLeave()
-    this.bootyTableRowHovered=nil;this.bootyTableRowHover:Hide()
-    if this.bootyTableRowSelected then this.bootyTableRowSelection:SetAlpha(0.68) end
+function UI.SelectableTableRowLeave(row)
+    row=row or this
+    row.bootyTableRowHovered=nil;row.bootyTableRowHover:Hide()
+    if row.bootyTableRowSelected then row.bootyTableRowSelection:SetAlpha(0.68) end
 end
 function UI.StyleSelectableTableRow(button, even, selected)
     button.bootySelectableTableRow=true;button.bootyTableRowEven=even and true or false;button.bootyTableRowSelected=selected and true or false
@@ -274,7 +278,7 @@ function UI.StyleSelectableTableRow(button, even, selected)
     if button.bootyHighlight then button.bootyHighlight:Hide() end
     if not button.bootyTableRowSelection then
         button.bootyTableRowSelection=button:CreateTexture(nil,"ARTWORK");button.bootyTableRowSelection:SetAllPoints(button);UI.ApplyGoldRadialHighlight(button.bootyTableRowSelection)
-        button.bootyTableRowHover=button:CreateTexture(nil,"ARTWORK");button.bootyTableRowHover:SetAllPoints(button);button.bootyTableRowHover:SetTexture(1,1,1,1);button.bootyTableRowHover:SetAlpha(0.07);button.bootyTableRowHover:Hide()
+        button.bootyTableRowHover=button:CreateTexture(nil,"ARTWORK");button.bootyTableRowHover:SetAllPoints(button);button.bootyTableRowHover:SetTexture(1,1,1,1);button.bootyTableRowHover:SetAlpha(selectableTableHoverAlpha);button.bootyTableRowHover:Hide()
         button:SetScript("OnEnter",UI.SelectableTableRowEnter);button:SetScript("OnLeave",UI.SelectableTableRowLeave)
     end
     UI.SetProjectButtonOutline(button,selected)

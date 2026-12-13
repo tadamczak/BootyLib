@@ -1199,7 +1199,7 @@ function UI.CreateAspectImage(parent,path,aspect,alpha,uvBottom,layer)
     return image
 end
 
-function UI.CreateArtworkFade(parent, artwork, allEdges)
+function UI.CreateArtworkFade(parent, artwork, edges)
     local function Shade(axis, first, second, startAlpha, endAlpha)
         local texture = UI.CreateTexture(parent, nil, "BORDER")
         texture:SetTexture(1, 1, 1, 1)
@@ -1209,21 +1209,23 @@ function UI.CreateArtworkFade(parent, artwork, allEdges)
         return texture
     end
 
-    local edgeOpacity = allEdges and 0.4 or 1
-    local top = Shade("VERTICAL", "TOPLEFT", "TOPRIGHT", 0, edgeOpacity)
-    local bottom, left, right
-    if allEdges then
-        bottom = Shade("VERTICAL", "BOTTOMLEFT", "BOTTOMRIGHT", edgeOpacity, 0)
+    local sidesOnly = edges == "sides"
+    local allEdges = edges and not sidesOnly
+    local edgeOpacity = sidesOnly and 0.2 or (allEdges and 0.4 or 1)
+    local top, bottom, left, right
+    if not sidesOnly then top = Shade("VERTICAL", "TOPLEFT", "TOPRIGHT", 0, edgeOpacity) end
+    if allEdges then bottom = Shade("VERTICAL", "BOTTOMLEFT", "BOTTOMRIGHT", edgeOpacity, 0) end
+    if allEdges or sidesOnly then
         left = Shade("HORIZONTAL", "TOPLEFT", "BOTTOMLEFT", edgeOpacity, 0)
         right = Shade("HORIZONTAL", "TOPRIGHT", "BOTTOMRIGHT", 0, edgeOpacity)
     end
 
     return function(width, height)
         local verticalDepth = math.min(allEdges and 36 or 240, height / 2)
-        top:SetHeight(verticalDepth)
-        if allEdges then
-            local horizontalDepth = math.min(360, width / 2)
-            bottom:SetHeight(verticalDepth)
+        if top then top:SetHeight(verticalDepth) end
+        if bottom then bottom:SetHeight(verticalDepth) end
+        if left then
+            local horizontalDepth = sidesOnly and math.min(64, width / 12) or math.min(360, width / 2)
             left:SetWidth(horizontalDepth)
             right:SetWidth(horizontalDepth)
         end

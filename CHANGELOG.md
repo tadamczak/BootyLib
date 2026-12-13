@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-dev.27 — 2026-12-13
+
+- Put the tiled stone behind the Settings menu and graphite behind the settings fields.
+- Support mirrored side fades on artwork and shared row highlighting from action controls.
+
 ## 1.1.0-dev.26 — 2026-12-13
 
 - Refresh a product's selected standalone header artwork on settings changes and window open or restore.

@@ -7,6 +7,7 @@ local wallBackdrop = {
     tileSize = 384,
 }
 local wallTint, wallSideOpacity, wallEndOpacity = 0.90, 0.65, 0.45
+local graphitePath = "Interface\\AddOns\\BootyLib\\Textures\\GraphiteBackground.tga"
 
 local function CreateWallShade(frame, axis, firstCorner, secondCorner, startAlpha, endAlpha)
     local shade = UI.CreateTexture(frame, nil, "ARTWORK")
@@ -44,17 +45,16 @@ function UI.CreateSettingsNavigation(parent, roots, options)
     local page = UI.CreateContainer(nil, viewport)
     page.bootyTextSizeDelta = -2; page:SetWidth(1); page:SetHeight(1)
     viewport:SetScrollChild(page)
-    local menuFill = UI.CreateTexture(parent, nil, "BACKGROUND")
-    menuFill:SetTexture(0.025, 0.022, 0.018, 1)
-    menuFill:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
     local backgroundParent = options.backgroundParent or parent
-    local contentFill = UI.CreateContainer(nil, backgroundParent)
-    contentFill:SetBackdrop(wallBackdrop)
-    contentFill:SetBackdropColor(wallTint, wallTint, wallTint, 1)
-    local leftShade = CreateWallShade(contentFill, "HORIZONTAL", "TOPLEFT", "BOTTOMLEFT", wallSideOpacity, 0)
-    local rightShade = CreateWallShade(contentFill, "HORIZONTAL", "TOPRIGHT", "BOTTOMRIGHT", 0, wallSideOpacity)
-    local topShade = CreateWallShade(contentFill, "VERTICAL", "TOPLEFT", "TOPRIGHT", 0, wallEndOpacity)
-    local bottomShade = CreateWallShade(contentFill, "VERTICAL", "BOTTOMLEFT", "BOTTOMRIGHT", wallEndOpacity, 0)
+    local menuFill = UI.CreateContainer(nil, backgroundParent)
+    menuFill:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+    menuFill:SetBackdrop(wallBackdrop)
+    menuFill:SetBackdropColor(wallTint, wallTint, wallTint, 1)
+    local leftShade = CreateWallShade(menuFill, "HORIZONTAL", "TOPLEFT", "BOTTOMLEFT", wallSideOpacity, 0)
+    local rightShade = CreateWallShade(menuFill, "HORIZONTAL", "TOPRIGHT", "BOTTOMRIGHT", 0, wallSideOpacity)
+    local topShade = CreateWallShade(menuFill, "VERTICAL", "TOPLEFT", "TOPRIGHT", 0, wallEndOpacity)
+    local bottomShade = CreateWallShade(menuFill, "VERTICAL", "BOTTOMLEFT", "BOTTOMRIGHT", wallEndOpacity, 0)
+    local contentFill = UI.CreateAspectImage(backgroundParent, graphitePath, 16 / 9)
     local divider = UI.CreateTexture(parent, nil, "ARTWORK")
     divider:SetTexture(0.35, 0.35, 0.32, 0.55); divider:SetWidth(1)
     local maximum = 0
@@ -311,14 +311,16 @@ function UI.CreateSettingsNavigation(parent, roots, options)
         if bar then UI.LayoutSettingsScrollBar(bar, parent, contentWidth + 3, -12, math.max(1, height - 24)) end
         UI.ApplyScrollRange(viewport,bar,maximum)
         divider:ClearAllPoints();divider:SetPoint("TOPLEFT",parent,"TOPLEFT",menuWidth,0);divider:SetHeight(height)
-        menuFill:SetWidth(menuWidth + 1);menuFill:SetHeight(height)
         -- The window stack assigns levels on show, before the first layout.
         local backgroundLevel = backgroundParent:GetFrameLevel()
-        if contentFill:GetFrameLevel() ~= backgroundLevel then contentFill:SetFrameLevel(backgroundLevel) end
+        if menuFill:GetFrameLevel() ~= backgroundLevel then menuFill:SetFrameLevel(backgroundLevel) end
+        menuFill:SetWidth(menuWidth + 1);menuFill:SetHeight(height)
         contentFill:ClearAllPoints();contentFill:SetPoint("TOPLEFT",parent,"TOPLEFT",menuWidth+1,0)
         local backgroundWidth = math.max(1, width - menuWidth - 1)
         contentFill:SetWidth(backgroundWidth);contentFill:SetHeight(height)
-        local sideShadeWidth = math.min(64, backgroundWidth / 6)
+        -- Crop the painted 896 × 504 region of the power-of-two texture.
+        UI.SetAspectCoverTexCoord(contentFill, backgroundWidth, height, 0, 896 / 1024, 0, 504 / 512)
+        local sideShadeWidth = math.min(64, (menuWidth + 1) / 6)
         local endShadeHeight = math.min(90, height / 4)
         leftShade:SetWidth(sideShadeWidth); rightShade:SetWidth(sideShadeWidth)
         topShade:SetHeight(endShadeHeight); bottomShade:SetHeight(endShadeHeight)
