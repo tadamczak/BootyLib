@@ -803,6 +803,7 @@ function UI.ShowOpaquePopup(dialogKey, textArg1, textArg2)
                 local callback=frame.onNo;frame:Hide();if callback then callback() end
             end)
             definition.bootyProjectFrame = frame
+            if definition.bootyProjectDecorate then definition.bootyProjectDecorate(frame) end
             if definition.hideOnEscape then UI.RegisterEscapeDialog(frame) end
         end
         local message = definition.text
@@ -1215,6 +1216,7 @@ function UI.CreateArtworkFade(parent, artwork, edges)
     local sidesOnly = edges == "sides"
     local graphite = sidesOnly or edges == "graphite"
     local battlefield = edges == "battlefield"
+    local compact = edges == "compact"
     local allEdges = edges and not sidesOnly
     local edgeOpacity = graphite and 0.2 or (allEdges and 0.4 or 1)
     local top, bottom, left, right
@@ -1235,15 +1237,75 @@ function UI.CreateArtworkFade(parent, artwork, edges)
             if bottom then bottom[method](bottom) end
             if left then left[method](left); right[method](right) end
         end
-        local verticalDepth = math.min(36, height / 2)
+        local verticalDepth = compact and math.min(5, height / 4) or math.min(36, height / 2)
         if top then top:SetHeight((battlefield or not allEdges) and math.min(240, height / 2) or verticalDepth) end
         if bottom then bottom:SetHeight(verticalDepth) end
         if left then
-            local horizontalDepth = graphite and math.min(64, width / 12) or math.min(360, width / 2)
+            local horizontalDepth = compact and math.min(48, width / 8)
+                or graphite and math.min(64, width / 12) or math.min(360, width / 2)
             left:SetWidth(horizontalDepth)
             right:SetWidth(horizontalDepth)
         end
     end
+end
+
+-- The bounds own the crop, while the parent owns the draw layer behind its contents.
+function UI.CreateBoundArtwork(parent, bounds, compact, resolve, layer)
+    local artwork = UI.CreateTexture(parent, nil, layer or "BACKGROUND")
+    artwork:SetAllPoints(bounds)
+    artwork:Hide()
+    local fades, layoutFade = {}
+    local current, lastWidth, lastHeight
+    local function Layout()
+        if not current or not bounds:IsVisible() then return end
+        local width, height = UI.GetFrameSpan(bounds)
+        if not width or not height or width <= 0 or height <= 0 then
+            artwork:Hide()
+            if layoutFade then layoutFade(0, 0) end
+            lastWidth, lastHeight = nil, nil
+            return
+        end
+        if width == lastWidth and height == lastHeight then return end
+        if current.repeatHeight then
+            artwork:SetTexCoord(0, 1, 0, height / current.repeatHeight)
+        elseif current.cover then
+            UI.SetAspectCoverTexCoord(artwork, width, height, current.uvLeft or 0, current.uvRight or 1, 0, current.uvBottom or 1)
+        end
+        artwork:Show()
+        if layoutFade then layoutFade(width, height) end
+        lastWidth, lastHeight = width, height
+    end
+    local function SetStyle(style)
+        if style ~= current then
+            if layoutFade then layoutFade(0, 0) end
+            current, layoutFade = style, nil
+            lastWidth, lastHeight = nil, nil
+            if not style then artwork:Hide(); return end
+            if style.color then
+                UI.SetTextureFill(artwork, unpack(style.color))
+                artwork:SetTexCoord(0, 1, 0, 1)
+            elseif style.repeatHeight then
+                artwork:SetTexture(style.path, true)
+            else
+                UI.SetTextureSource(artwork, style.path, style.uvLeft or 0, style.uvRight or 1, 0, style.uvBottom or 1)
+            end
+            local tint = style.tint or 1
+            artwork:SetVertexColor(tint, tint, tint, 1)
+            artwork.bootyImageAspect = style.aspect
+            local edges = style.fade
+            if edges then
+                if compact then edges = "compact" end
+                fades[edges] = fades[edges] or UI.CreateArtworkFade(parent, artwork, edges)
+                layoutFade = fades[edges]
+            end
+        end
+        Layout()
+    end
+    bounds:SetScript("OnSizeChanged", Layout)
+    bounds:SetScript("OnShow", function()
+        if resolve then SetStyle(resolve(parent)) else Layout() end
+    end)
+    return SetStyle, artwork
 end
 
 function UI.LayoutAspectImage(image,parent,width,height,relativePoint,x,y)

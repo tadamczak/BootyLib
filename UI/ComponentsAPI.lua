@@ -148,6 +148,7 @@ Public.LayoutAspectImage = Internal.LayoutAspectImage
 Public.LayoutCoverImage = Internal.LayoutCoverImage
 Public.SetAspectCoverTexCoord = Internal.SetAspectCoverTexCoord
 Public.CreateArtworkFade = Internal.CreateArtworkFade
+Public.CreateBoundArtwork = Internal.CreateBoundArtwork
 Public.LayoutFlow = Internal.LayoutFlow
 Public.LayoutPerformanceBackground = Internal.LayoutPerformanceBackground
 Public.LayoutResponsiveCanvas = Internal.LayoutResponsiveCanvas

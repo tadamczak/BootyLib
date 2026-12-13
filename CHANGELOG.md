@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.30 — 2026-12-13
+
+- Keep Settings edge shades attached during resize and support separate title and body artwork for add-on windows.
+
 ## 1.1.0-dev.29 — 2026-12-13
 
 - Use the Settings navigation tint for table hover and keep artwork fades aligned during resize.

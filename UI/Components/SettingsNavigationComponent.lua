@@ -48,13 +48,27 @@ function UI.CreateSettingsNavigation(parent, roots, options)
     local backgroundParent = options.backgroundParent or parent
     local menuFill = UI.CreateContainer(nil, backgroundParent)
     menuFill:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+    menuFill:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, 0)
     menuFill:SetBackdrop(wallBackdrop)
     menuFill:SetBackdropColor(wallTint, wallTint, wallTint, 1)
     local leftShade = CreateWallShade(menuFill, "HORIZONTAL", "TOPLEFT", "BOTTOMLEFT", wallSideOpacity, 0)
     local rightShade = CreateWallShade(menuFill, "HORIZONTAL", "TOPRIGHT", "BOTTOMRIGHT", 0, wallSideOpacity)
     local topShade = CreateWallShade(menuFill, "VERTICAL", "TOPLEFT", "TOPRIGHT", 0, wallEndOpacity)
     local bottomShade = CreateWallShade(menuFill, "VERTICAL", "BOTTOMLEFT", "BOTTOMRIGHT", wallEndOpacity, 0)
-    local contentFill = UI.CreateAspectImage(backgroundParent, graphitePath, 16 / 9)
+    local function LayoutWallShade()
+        local width, height = UI.GetFrameSpan(menuFill)
+        local sideDepth = math.min(64, (width or 0) / 6)
+        local endDepth = math.min(90, (height or 0) / 4)
+        leftShade:SetWidth(sideDepth); rightShade:SetWidth(sideDepth)
+        topShade:SetHeight(endDepth); bottomShade:SetHeight(endDepth)
+    end
+    menuFill:SetScript("OnSizeChanged", LayoutWallShade)
+    local contentBounds = UI.CreateContainer(nil, backgroundParent)
+    contentBounds:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
+    local graphite = {path = graphitePath, aspect = 16 / 9, uvRight = 896 / 1024, uvBottom = 504 / 512,
+        cover = true, fade = "graphite"}
+    local setContentArtwork = UI.CreateBoundArtwork(backgroundParent, contentBounds)
+    local backgroundMenuWidth
     local divider = UI.CreateTexture(parent, nil, "ARTWORK")
     divider:SetTexture(0.35, 0.35, 0.32, 0.55); divider:SetWidth(1)
     local maximum = 0
@@ -315,16 +329,15 @@ function UI.CreateSettingsNavigation(parent, roots, options)
         -- The window stack assigns levels on show, before the first layout.
         local backgroundLevel = backgroundParent:GetFrameLevel()
         if menuFill:GetFrameLevel() ~= backgroundLevel then menuFill:SetFrameLevel(backgroundLevel) end
-        menuFill:SetWidth(menuWidth + 1);menuFill:SetHeight(height)
-        contentFill:ClearAllPoints();contentFill:SetPoint("TOPLEFT",parent,"TOPLEFT",menuWidth+1,0)
-        local backgroundWidth = math.max(1, width - menuWidth - 1)
-        contentFill:SetWidth(backgroundWidth);contentFill:SetHeight(height)
-        -- Crop the painted 896 × 504 region of the power-of-two texture.
-        UI.SetAspectCoverTexCoord(contentFill, backgroundWidth, height, 0, 896 / 1024, 0, 504 / 512)
-        local sideShadeWidth = math.min(64, (menuWidth + 1) / 6)
-        local endShadeHeight = math.min(90, height / 4)
-        leftShade:SetWidth(sideShadeWidth); rightShade:SetWidth(sideShadeWidth)
-        topShade:SetHeight(endShadeHeight); bottomShade:SetHeight(endShadeHeight)
+        if backgroundMenuWidth ~= menuWidth then
+            backgroundMenuWidth = menuWidth
+            menuFill:SetWidth(menuWidth + 1)
+            contentBounds:ClearAllPoints()
+            contentBounds:SetPoint("TOPLEFT", parent, "TOPLEFT", menuWidth + 1, 0)
+            contentBounds:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
+        end
+        LayoutWallShade()
+        setContentArtwork(graphite)
         return menuWidth+12,math.max(1,width-menuWidth-20),selected
     end
     viewport:EnableMouseWheel(true)
