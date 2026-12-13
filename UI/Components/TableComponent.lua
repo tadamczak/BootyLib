@@ -121,6 +121,12 @@ function UI.UpdateScrollFrame(scrollFrame, totalRows, visibleRows, rowHeight)
 end
 
 function UI.ApplyRowBackground(row, absoluteIndex, selected)
+    if not row.bootySelectableTableRow and not row.bootyRowHighlight and row.GetHighlightTexture and not row:GetHighlightTexture() then
+        local highlight = UI.CreateTexture(row, nil, "HIGHLIGHT")
+        highlight:SetAllPoints(row)
+        highlight:SetTexture(unpack(UI.NavigationRowAccent))
+        row.bootyRowHighlight = highlight
+    end
     local colors = UI.Theme.colors
     if selected then
         row:SetBackdropColor(colors.rowSelected[1], colors.rowSelected[2], colors.rowSelected[3], colors.rowSelected[4])

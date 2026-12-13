@@ -253,12 +253,12 @@ function UI.StyleWarmListRow(button, selected)
 end
 
 local selectableTableColor={1,1,1}
-local selectableTableHoverAlpha=0.07
 function UI.SelectableTableRowEnter(row)
     row=row or this
     row.bootyTableRowHovered=true;row.bootyTableRowHover:Show()
     if row.bootyTableRowSelected then row.bootyTableRowSelection:SetAlpha(1) end
-    return selectableTableHoverAlpha
+    local tint = UI.NavigationRowAccent
+    return tint[4], tint[1], tint[2], tint[3]
 end
 function UI.SelectableTableRowLeave(row)
     row=row or this
@@ -278,7 +278,9 @@ function UI.StyleSelectableTableRow(button, even, selected)
     if button.bootyHighlight then button.bootyHighlight:Hide() end
     if not button.bootyTableRowSelection then
         button.bootyTableRowSelection=button:CreateTexture(nil,"ARTWORK");button.bootyTableRowSelection:SetAllPoints(button);UI.ApplyGoldRadialHighlight(button.bootyTableRowSelection)
-        button.bootyTableRowHover=button:CreateTexture(nil,"ARTWORK");button.bootyTableRowHover:SetAllPoints(button);button.bootyTableRowHover:SetTexture(1,1,1,1);button.bootyTableRowHover:SetAlpha(selectableTableHoverAlpha);button.bootyTableRowHover:Hide()
+        local tint = UI.NavigationRowAccent
+        button.bootyTableRowHover=button:CreateTexture(nil,"ARTWORK");button.bootyTableRowHover:SetAllPoints(button)
+        button.bootyTableRowHover:SetTexture(tint[1],tint[2],tint[3],1);button.bootyTableRowHover:SetAlpha(tint[4]);button.bootyTableRowHover:Hide()
         button:SetScript("OnEnter",UI.SelectableTableRowEnter);button:SetScript("OnLeave",UI.SelectableTableRowLeave)
     end
     UI.SetProjectButtonOutline(button,selected)

@@ -106,7 +106,7 @@ local function CreateHeaderArtwork(window, titleBar, content, source)
 
     local current, lastWidth, lastHeight
     local function UpdateLayout()
-        local width, height = bounds:GetWidth(), bounds:GetHeight()
+        local width, height = UI.GetFrameSpan(bounds)
         if not current or not width or not height or width <= 0 or height <= 0
             or width == lastWidth and height == lastHeight then return end
         if current.cover then
@@ -141,6 +141,7 @@ local function CreateHeaderArtwork(window, titleBar, content, source)
         window.RefreshHeaderArtwork()
     end
     window.headerArtwork = artwork
+    return UpdateLayout
 end
 
 function Window.Create(options)
@@ -199,7 +200,8 @@ function Window.Create(options)
     content.bootyUseNativeSurface = false
     Booty.UI.Internal.RegisterSkinnedSurface(content, "content", options.plainHeader and windowBackdrop or { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } }, { 0.02, 0.02, 0.02, 1 }, options.plainHeader and {0.68,0.54,0.27,1} or { 0.36, 0.36, 0.34, 1 })
     if options.plainHeader then Booty.UI.Internal.JoinSurfaceEdges(content, true, false) end
-    if options.headerArtwork then CreateHeaderArtwork(window, titleBar, content, options.headerArtwork) end
+    local resizeHeaderArtwork
+    if options.headerArtwork then resizeHeaderArtwork = CreateHeaderArtwork(window, titleBar, content, options.headerArtwork) end
     local resize = Booty.UI.Internal.CreateResizeGrip(window)
     if options.compact then
         resize.texture:Hide(); resize:ClearAllPoints(); resize:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", 0, 0)
@@ -239,7 +241,11 @@ function Window.Create(options)
         local height = math.max(minimumHeight, math.min(maximumHeight, desiredHeight or window:GetHeight()))
         if width ~= window:GetWidth() or height ~= window:GetHeight() then ResizeKeepingTop(width, height) end
     end
-    window:SetScript("OnSizeChanged", function() if view and not window.minimized and window:IsVisible() then options.update(view) end end)
+    window:SetScript("OnSizeChanged", function()
+        if window.minimized or not window:IsVisible() then return end
+        if resizeHeaderArtwork then resizeHeaderArtwork() end
+        if view then options.update(view) end
+    end)
 
     local function CloseWindow() RememberTop(); window:Hide() end
     close:SetScript("OnClick", CloseWindow)

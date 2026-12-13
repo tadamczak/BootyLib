@@ -198,7 +198,8 @@ function UI.CreateSettingsNavigation(parent, roots, options)
         local texture = UI.CreateTexture(row, nil, "ARTWORK")
         texture:SetAllPoints(row)
         texture:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-        texture:SetVertexColor(0.75, 0.61, 0.32)
+        local tint = UI.NavigationRowAccent
+        texture:SetVertexColor(tint[1], tint[2], tint[3])
         texture:SetBlendMode("ADD")
         texture:SetAlpha(alpha)
         return texture
@@ -212,7 +213,7 @@ function UI.CreateSettingsNavigation(parent, roots, options)
         row.fill=UI.CreateTexture(row,nil,"BACKGROUND");row.fill:SetAllPoints(row)
         -- Compare the two states using the same artwork, tint and blending.
         row.selection = CreateRowAccent(row, 0.46)
-        row:SetHighlightTexture(CreateRowAccent(row, 0.17), "ADD")
+        row:SetHighlightTexture(CreateRowAccent(row, UI.NavigationRowAccent[4]), "ADD")
         row.toggle=UI.CreateControl(nil,row);row.toggle:SetWidth(toggleWidth)
         row.toggle.node=node
         row.toggle:SetPoint("TOPRIGHT",row,"TOPRIGHT",-rowPadding,0)

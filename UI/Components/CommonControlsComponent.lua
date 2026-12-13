@@ -1,5 +1,6 @@
 local Booty = BootyLib
 local UI = Booty.UI.Internal
+UI.NavigationRowAccent = {0.75, 0.61, 0.32, 0.17}
 local Public = Booty.UI.ComponentsAPI
 UI.MinimizedWindowHeight = 30
 
@@ -414,12 +415,13 @@ end
 
 function UI.AttachSubtleRowHover(row, alpha)
     if not row.bootySubtleHover then
+        local tint = UI.NavigationRowAccent
         row.bootySubtleHover = UI.CreateTexture(row, nil, "ARTWORK")
-        row.bootySubtleHover:SetAllPoints(row); row.bootySubtleHover:SetTexture(1,1,1,1); row.bootySubtleHover:Hide()
+        row.bootySubtleHover:SetAllPoints(row); row.bootySubtleHover:SetTexture(tint[1],tint[2],tint[3],1); row.bootySubtleHover:Hide()
         row:SetScript("OnEnter", function() this.bootySubtleHover:Show() end)
         row:SetScript("OnLeave", function() this.bootySubtleHover:Hide() end)
     end
-    row.bootySubtleHover:SetAlpha(alpha or 0.07)
+    row.bootySubtleHover:SetAlpha(alpha or UI.NavigationRowAccent[4])
     return row.bootySubtleHover
 end
 
@@ -1202,30 +1204,42 @@ end
 function UI.CreateArtworkFade(parent, artwork, edges)
     local function Shade(axis, first, second, startAlpha, endAlpha)
         local texture = UI.CreateTexture(parent, nil, "BORDER")
-        texture:SetTexture(1, 1, 1, 1)
+        texture:SetTexture("Interface\\Buttons\\WHITE8X8")
         texture:SetGradientAlpha(axis, 0, 0, 0, startAlpha, 0, 0, 0, endAlpha)
         texture:SetPoint(first, artwork, first, 0, 0)
         texture:SetPoint(second, artwork, second, 0, 0)
+        texture:Hide()
         return texture
     end
 
     local sidesOnly = edges == "sides"
+    local graphite = sidesOnly or edges == "graphite"
+    local battlefield = edges == "battlefield"
     local allEdges = edges and not sidesOnly
-    local edgeOpacity = sidesOnly and 0.2 or (allEdges and 0.4 or 1)
+    local edgeOpacity = graphite and 0.2 or (allEdges and 0.4 or 1)
     local top, bottom, left, right
-    if not sidesOnly then top = Shade("VERTICAL", "TOPLEFT", "TOPRIGHT", 0, edgeOpacity) end
+    if not sidesOnly then top = Shade("VERTICAL", "TOPLEFT", "TOPRIGHT", 0, battlefield and 1 or edgeOpacity) end
     if allEdges then bottom = Shade("VERTICAL", "BOTTOMLEFT", "BOTTOMRIGHT", edgeOpacity, 0) end
     if allEdges or sidesOnly then
         left = Shade("HORIZONTAL", "TOPLEFT", "BOTTOMLEFT", edgeOpacity, 0)
         right = Shade("HORIZONTAL", "TOPRIGHT", "BOTTOMRIGHT", 0, edgeOpacity)
     end
 
+    local visible = false
     return function(width, height)
-        local verticalDepth = math.min(allEdges and 36 or 240, height / 2)
-        if top then top:SetHeight(verticalDepth) end
+        local show = width > 0 and height > 0
+        if show ~= visible then
+            visible = show
+            local method = show and "Show" or "Hide"
+            if top then top[method](top) end
+            if bottom then bottom[method](bottom) end
+            if left then left[method](left); right[method](right) end
+        end
+        local verticalDepth = math.min(36, height / 2)
+        if top then top:SetHeight((battlefield or not allEdges) and math.min(240, height / 2) or verticalDepth) end
         if bottom then bottom:SetHeight(verticalDepth) end
         if left then
-            local horizontalDepth = sidesOnly and math.min(64, width / 12) or math.min(360, width / 2)
+            local horizontalDepth = graphite and math.min(64, width / 12) or math.min(360, width / 2)
             left:SetWidth(horizontalDepth)
             right:SetWidth(horizontalDepth)
         end

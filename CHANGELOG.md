@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.29 — 2026-12-13
+
+- Use the Settings navigation tint for table hover and keep artwork fades aligned during resize.
+
 ## 1.1.0-dev.28 — 2026-12-13
 
 - Allow product-owned full-panel artwork in About using the shared edge fades.
