@@ -1114,6 +1114,7 @@ end
 function UI.MoveEditorSurface(scroll, target)
     target:SetBackdrop(scroll:GetBackdrop())
     target:SetBackdropColor(0.02, 0.02, 0.02, 0.96)
+    UI.SetInputBorder(target)
     scroll:SetBackdrop(nil)
 end
 

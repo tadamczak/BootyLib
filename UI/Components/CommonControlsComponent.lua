@@ -236,6 +236,9 @@ end
 
 function UI.HandleItemClick(owner, target)
     if not owner or not owner.itemId then return false end
+    local shift = type(IsShiftKeyDown) == "function" and IsShiftKeyDown()
+    local dressUp = type(IsControlKeyDown) == "function" and IsControlKeyDown() and type(DressUpItemLink) == "function"
+    if not shift and not dressUp then return false end
     local itemLink
     local linkId = UI.GetItemLinkParts(owner.itemLink)
     if linkId and linkId == tonumber(owner.itemId) then
@@ -254,7 +257,7 @@ function UI.HandleItemClick(owner, target)
             itemLink = "\124" .. string.sub(colorCode, 2) .. "\124Hitem:" .. owner.itemId .. ":0:0:0\124h[" .. itemName .. "]\124h\124r"
         end
     end
-    if type(IsShiftKeyDown) == "function" and IsShiftKeyDown() then
+    if shift then
         if not itemLink then return true end
         if InsertFocusedItemLink(itemLink) then return true end
         if WIM_EditBoxInFocus then WIM_EditBoxInFocus:Insert(itemLink)
@@ -263,11 +266,7 @@ function UI.HandleItemClick(owner, target)
         elseif type(ChatEdit_InsertLink) == "function" then ChatEdit_InsertLink(itemLink) end
         return true
     end
-    if type(IsControlKeyDown) == "function" and IsControlKeyDown() and type(DressUpItemLink) == "function" then
-        if not itemLink then return true end
-        DressUpItemLink(itemLink); return true
-    end
-    UI.ShowItemTooltip(owner, target)
+    if itemLink then DressUpItemLink(itemLink) end
     return true
 end
 
@@ -433,13 +432,17 @@ function UI.CreateSearchBox(parent, name, width)
     return box
 end
 
+function UI.SetInputBorder(frame)
+    frame:SetBackdropBorderColor(0.48, 0.34, 0.10, 1)
+end
+
 function UI.CreateFramedEditBox(parent, name, width)
     local box = CreateFrame("EditBox", name, parent)
     box:SetWidth(width or 92); box:SetHeight(24); box:SetAutoFocus(false); box:SetFontObject(GameFontHighlightSmall)
     UI.ApplyTextSizeDelta(box, parent)
     box:SetTextInsets(7, 7, 2, 2)
     box:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 8, edgeSize = 10, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-    box:SetBackdropColor(0.018, 0.018, 0.016, 1); box:SetBackdropBorderColor(0.48, 0.34, 0.10, 1)
+    box:SetBackdropColor(0.018, 0.018, 0.016, 1); UI.SetInputBorder(box)
     box:SetScript("OnEscapePressed", function() this:ClearFocus() end); box:SetScript("OnEnterPressed", function() this:ClearFocus() end)
     return box
 end
@@ -692,6 +695,7 @@ function UI.CreateItemListDialog(name,options)
         row.iconRegion = row:CreateTexture(nil, "ARTWORK"); row.iconRegion:SetPoint("LEFT", row, "LEFT", 1, 0); row.iconRegion:SetWidth(20); row.iconRegion:SetHeight(20)
         row.label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); row.label:SetPoint("LEFT", row.iconRegion, "RIGHT", 7, 0); row.label:SetPoint("RIGHT", row, "RIGHT", -2, 0); row.label:SetJustifyH("LEFT")
         local highlight = row:CreateTexture(nil, "HIGHLIGHT"); highlight:SetAllPoints(row); highlight:SetTexture(1, 0.72, 0.12, 0.14)
+        row.bootyRowHighlight=highlight
         row.itemNameTarget = UI.CreateItemNameTarget(row, row.label, function(source, target)
             UI.ShowItemTooltip(source, target)
             if source.contextHint and GameTooltip then
@@ -700,15 +704,15 @@ function UI.CreateItemListDialog(name,options)
                 if source.itemId then UI.PositionItemTooltip() end
             end
         end, UI.HandleItemClick)
-        row:SetScript("OnClick", function() UI.HandleItemClick(this) end)
         row:Hide(); frame.rows[index] = row
     end
     UI.Window.StyleProjectDialog(frame)
     frame.title:SetPoint("RIGHT",frame.close,"LEFT",-8,0)
-    UI.StyleActionButton(frame.ok);frame.ok:ClearAllPoints();frame.ok:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-24,8)
+    UI.StyleActionButton(frame.ok);frame.ok:ClearAllPoints();frame.ok:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-8,8)
     frame.Refresh = function(self)
         if self.refreshing then return end
         self.refreshing=true
+        local rowHover = not options.suppressRowHover or not options.suppressRowHover(self.sizeKey)
         local offset,visible,width=UI.Table.LayoutViewport(self.scroll,self,8,36,self:GetWidth()-16,self:GetHeight()-78,table.getn(self.items),24,table.getn(self.rows))
         local secondWidth=self.showContext2 and math.min(self.context2Width,math.max(1,width-100)) or 0
         local contextWidth=self.showContext and math.max(1,math.min(self.contextWidth,width-secondWidth-100-(self.showContext2 and 8 or 0))) or 0
@@ -718,6 +722,7 @@ function UI.CreateItemListDialog(name,options)
             if item and rowIndex <= visible then
                 row:ClearAllPoints();row:SetPoint("TOPLEFT",self,"TOPLEFT",8,-36-(rowIndex-1)*24);row:SetWidth(width)
                 UI.ApplyRowBackground(row,offset+rowIndex,false)
+                row.bootyRowHighlight:SetAlpha(rowHover and 1 or 0)
                 local x=1
                 row.context:ClearAllPoints();row.context:SetPoint("LEFT",row,"LEFT",x,0);row.context:SetWidth(contextWidth);row.context:SetHeight(22);row.context:SetJustifyV("MIDDLE")
                 if self.showContext then row.context:Show();x=x+contextWidth+8 else row.context:Hide() end
@@ -1503,7 +1508,7 @@ function UI.MakeTextAreaScrollable(field, parent)
     textAreaSerial = textAreaSerial + 1
     local area = UI.CreateContainer(nil, parent)
     area:SetBackdrop(field:GetBackdrop()); area:SetBackdropColor(0.018, 0.018, 0.016, 1)
-    area:SetBackdropBorderColor(0.48, 0.34, 0.10, 1)
+    UI.SetInputBorder(area)
     local scroll = UI.CreateScrollFrame("BootyScrollTextArea" .. textAreaSerial, area, "UIPanelScrollFrameTemplate")
     local bar = getglobal(scroll:GetName() .. "ScrollBar")
     UI.RegisterSkinnedScrollBar(bar)

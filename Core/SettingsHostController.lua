@@ -1006,7 +1006,7 @@ function SettingsHost.Open(product, host, providers)
     end
     local compactHeader = product.compactSettingsHeader and not host.integrated
     local titleBarHeight = compactHeader and 22 or 26
-    window = UI.Window.Create({name = product.name .. "SettingsWindow", title = product.name .. " Settings", icon = "settings", compact = true, plainHeader = true, owner = host.window,
+    window = UI.Window.Create({name = product.name .. "SettingsWindow", title = product.settingsTitle or product.name .. " Settings", icon = "settings", compact = true, plainHeader = true, owner = host.window,
         titleBarHeight = titleBarHeight, titleFontDelta = compactHeader and -2 or nil,
         windowButtonSize = compactHeader and 16 or nil, minimizedWidth = compactHeader and 240 or nil,
         viewportWidthInset = 16, viewportHeightInset = titleBarHeight + 48,

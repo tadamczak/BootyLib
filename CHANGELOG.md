@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.31 — 2026-12-13
+
+- Share input borders and compact dialog headers, and show item tooltips on linked text.
+
 ## 1.1.0-dev.30 — 2026-12-13
 
 - Keep Settings edge shades attached during resize and support separate title and body artwork for add-on windows.

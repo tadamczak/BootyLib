@@ -6,7 +6,7 @@ Shared library for **Booty addons** on **WoW 1.12**.
 
 - Provides shared windows, controls, artwork, settings and profiles.
 - Includes the battlefield artwork used in the BootyRaider Raid window.
-- Shared item hovers position the tooltip above and beside the pointer, with room for equipment comparison while holding Shift.
+- Hover linked item names to see their tooltips. Shared item hovers position the tooltip above and beside the pointer, with room for equipment comparison while holding Shift.
 - Shift-click an item to fill a supported item field in focus.
 - Resize standard resizable windows from their bottom-right corner.
 - Required by BootyRaider and other Booty addons; one copy serves them all.
