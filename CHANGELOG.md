@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.33 — 2026-12-13
+
+- Add a full-size Dark rough texture for BootyRaider and simplify the shared artwork renderer.
+
 ## 1.1.0-dev.32 — 2026-12-13
 
 - Render repeating body artwork with bounded texture coordinates and share the Settings stone backdrop with the Raid Stats menu.

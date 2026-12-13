@@ -1260,58 +1260,18 @@ function UI.CreateBoundArtwork(parent, bounds, compact, resolve, layer)
     artwork:SetAllPoints(bounds)
     artwork:Hide()
     local fades, layoutFade = {}
-    local bands, visibleBands = {artwork}, 0
     local current, lastWidth, lastHeight
-    local function HideBands(keep)
-        for index = keep + 1, visibleBands do bands[index]:Hide() end
-        visibleBands = keep
-    end
-    local function LayoutBands(height)
-        local step = current.repeatHeight
-        local count = math.ceil(height / step)
-        for index = 1, count do
-            local band = bands[index]
-            if not band then
-                band = UI.CreateTexture(parent, nil, layer or "BACKGROUND")
-                bands[index] = band
-            end
-            local top = (index - 1) * step
-            local bandHeight = math.min(step, height - top)
-            if band.bootyRepeatStyle ~= current then
-                band:ClearAllPoints()
-                band:SetPoint("TOPLEFT", bounds, "TOPLEFT", 0, -top)
-                band:SetPoint("TOPRIGHT", bounds, "TOPRIGHT", 0, -top)
-                UI.SetTextureSource(band, current.path)
-                local tint = current.tint or 1
-                band:SetVertexColor(tint, tint, tint, 1)
-                band.bootyRepeatStyle = current
-                band.bootyRepeatHeight = nil
-            end
-            if bandHeight ~= band.bootyRepeatHeight then
-                band:SetHeight(bandHeight)
-                -- Mirrored strips share each seam and keep the UVs within 0..1.
-                if math.mod(index, 2) == 1 then band:SetTexCoord(0, 1, 0, bandHeight / step)
-                else band:SetTexCoord(0, 1, 1, 1 - bandHeight / step) end
-                band.bootyRepeatHeight = bandHeight
-            end
-            if index > visibleBands then band:Show() end
-        end
-        HideBands(count)
-    end
     local function Layout()
         if not current or not bounds:IsVisible() then return end
         local width, height = UI.GetFrameSpan(bounds)
         if not width or not height or width <= 0 or height <= 0 then
             artwork:Hide()
-            HideBands(0)
             if layoutFade then layoutFade(0, 0) end
             lastWidth, lastHeight = nil, nil
             return
         end
         if width == lastWidth and height == lastHeight then return end
-        if current.repeatHeight then
-            if height ~= lastHeight then LayoutBands(height) end
-        elseif current.cover then
+        if current.cover then
             UI.SetAspectCoverTexCoord(artwork, width, height, current.uvLeft or 0, current.uvRight or 1, 0, current.uvBottom or 1)
         end
         artwork:Show()
@@ -1321,17 +1281,13 @@ function UI.CreateBoundArtwork(parent, bounds, compact, resolve, layer)
     local function SetStyle(style)
         if style ~= current then
             if layoutFade then layoutFade(0, 0) end
-            HideBands(0)
             current, layoutFade = style, nil
             lastWidth, lastHeight = nil, nil
             if not style then artwork:Hide(); return end
-            artwork:ClearAllPoints()
-            artwork.bootyRepeatStyle = nil
-            if not style.repeatHeight then artwork:SetAllPoints(bounds) end
             if style.color then
                 UI.SetTextureFill(artwork, unpack(style.color))
                 artwork:SetTexCoord(0, 1, 0, 1)
-            elseif not style.repeatHeight then
+            else
                 UI.SetTextureSource(artwork, style.path, style.uvLeft or 0, style.uvRight or 1, 0, style.uvBottom or 1)
             end
             local tint = style.tint or 1
@@ -1340,10 +1296,8 @@ function UI.CreateBoundArtwork(parent, bounds, compact, resolve, layer)
             local edges = style.fade
             if edges then
                 if compact then edges = "compact" end
-                local owner = style.repeatHeight and bounds or artwork
-                local fadeKey = style.repeatHeight and "repeat" or edges
-                fades[fadeKey] = fades[fadeKey] or UI.CreateArtworkFade(parent, owner, edges, layer == "BORDER" and "ARTWORK" or nil)
-                layoutFade = fades[fadeKey]
+                fades[edges] = fades[edges] or UI.CreateArtworkFade(parent, artwork, edges, layer == "BORDER" and "ARTWORK" or nil)
+                layoutFade = fades[edges]
             end
         end
         Layout()
