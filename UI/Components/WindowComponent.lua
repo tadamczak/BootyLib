@@ -100,27 +100,45 @@ local function CreateHeaderArtwork(window, titleBar, content, source)
     if UI.WindowStack then UI.WindowStack.SetRelativeLevel(titleBar, 3)
     else titleBar:SetFrameLevel(bounds:GetFrameLevel() + 1) end
 
-    local artwork = UI.CreateAspectImage(bounds, source.path, source.aspect)
+    local artwork = UI.CreateTexture(bounds, nil, "BACKGROUND")
     artwork:SetAllPoints(bounds)
-    local tint = source.tint or 1
-    artwork:SetVertexColor(tint, tint, tint, 1)
     local layoutFade = UI.CreateArtworkFade(bounds, artwork, true)
 
-    local lastWidth, lastHeight
-    local function UpdateFade()
+    local current, lastWidth, lastHeight
+    local function UpdateLayout()
         local width, height = bounds:GetWidth(), bounds:GetHeight()
-        if not width or not height or width <= 0 or height <= 0
+        if not current or not width or not height or width <= 0 or height <= 0
             or width == lastWidth and height == lastHeight then return end
-        layoutFade(width, height)
+        if current.cover then
+            UI.SetAspectCoverTexCoord(artwork, width, height, 0, current.uvRight or 1, 0, current.uvBottom or 1)
+        end
+        if current.fade == false then layoutFade(0, 0) else layoutFade(width, height) end
         lastWidth, lastHeight = width, height
     end
-    bounds:SetScript("OnSizeChanged", UpdateFade)
-    bounds:SetScript("OnShow", UpdateFade)
+    window.RefreshHeaderArtwork = function()
+        local selected = source.resolve and source.resolve() or source
+        if selected ~= current then
+            current = selected
+            if selected.color then
+                UI.SetTextureFill(artwork, unpack(selected.color))
+                artwork:SetTexCoord(0, 1, 0, 1)
+            else
+                UI.SetTextureSource(artwork, selected.path, 0, selected.uvRight or 1, 0, selected.uvBottom or 1)
+            end
+            local tint = selected.tint or 1
+            artwork:SetVertexColor(tint, tint, tint, 1)
+            artwork.bootyImageAspect = selected.aspect
+            lastWidth, lastHeight = nil, nil
+        end
+        UpdateLayout()
+    end
+    bounds:SetScript("OnSizeChanged", UpdateLayout)
+    bounds:SetScript("OnShow", UpdateLayout)
     window.BindHeaderArtwork = function(separatorOwner)
         bounds:ClearAllPoints()
         bounds:SetPoint("TOPLEFT", window, "TOPLEFT", 4, -4)
         bounds:SetPoint("BOTTOMRIGHT", separatorOwner, "BOTTOMRIGHT", 0, 0)
-        UpdateFade()
+        window.RefreshHeaderArtwork()
     end
     window.headerArtwork = artwork
 end

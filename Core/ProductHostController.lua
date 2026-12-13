@@ -198,6 +198,7 @@ function ProductHost.Create(product, options)
                 end
                 if clicked then clicked() end
                 if not window.minimized then
+                    if window.RefreshHeaderArtwork then window.RefreshHeaderArtwork() end
                     RestoreBounds(window, definition, Geometry(id)); ResizeContent(id)
                     if controller.Show then controller:Show() end
                     window.bootyViewShown = true
@@ -228,6 +229,7 @@ function ProductHost.Create(product, options)
                 })
             end
             window:SetScript("OnUpdate", nil)
+            if window.RefreshHeaderArtwork then window.RefreshHeaderArtwork() end
             window.content:Show(); window.resizeGrip:Show(); window:Show(); window:Raise()
             ResizeContent(id)
             if controller.Show then controller:Show() end
@@ -367,6 +369,13 @@ function ProductHost.Create(product, options)
         local presentation, db = Store(product)
         if host.minimap then
             if db.hideMinimapIcon or presentation.minimap.hidden then host.minimap:Hide() else host.minimap:Show() end
+        end
+        if host.standalone and product.standaloneHeaderArtwork then
+            for _, window in pairs(windows) do
+                if window.RefreshHeaderArtwork and window:IsVisible() and not window.minimized then
+                    window.RefreshHeaderArtwork()
+                end
+            end
         end
     end
     host.RefreshPresentation = host.ApplySettings

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.26 — 2026-12-13
+
+- Refresh a product's selected standalone header artwork on settings changes and window open or restore.
+
 ## 1.1.0-dev.25 — 2026-12-13
 
 - Brighten the Settings stone wall and soften its edge fades.
