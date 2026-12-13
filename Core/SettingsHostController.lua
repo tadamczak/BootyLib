@@ -202,15 +202,18 @@ local function CreateProfileControls(node, page, state)
     end
     local function Action(text, width)
         local button = UI.CreateButton(view.frame, nil, text, width or 58, 20)
+        button.bootyProfileActionWidth = width or 58
         UI.StyleActionButton(button); UI.SizeClassicButton(button,width or 58,20,1); return button
     end
     view.currentLabel, view.current = Label("Current profile:"), Label("", "gold")
     view.Save, view.Load, view.Delete, view.Export, view.Add = Action("Save"), Action("Load"), Action("Delete"), Action("Export"), Action("Add")
+    view.Import, view.ResetAll = Action("Import"), Action("Reset All Settings", 128)
     view.loadLabel, view.newLabel = Label("Load profile:"), Label("New profile:")
     view.select = UI.CreateDropdownButton(view.frame, nil, "Select profile", 180)
     view.name = UI.CreateFramedEditBox(view.frame, nil, 180); view.name:SetMaxLetters(64)
     view.status = Label("", "gold")
-    view.flows = {{view.currentLabel, view.current, view.Save}, {view.loadLabel, view.select, view.Load, view.Delete, view.Export}, {view.newLabel, view.name, view.Add}}
+    view.flows = {{view.currentLabel, view.current, view.Save}, {view.loadLabel, view.select, view.Load, view.Delete, view.Export, view.Import},
+        {view.newLabel, view.name, view.Add}, {view.ResetAll}}
     view.panel = UI.CreateDropdownPanel(view.frame, view.select, 180, 154, 20)
     view.frame.panel = view.panel
     local function Message(text) view.status:SetText(text or ""); state.Reflow() end
@@ -275,15 +278,42 @@ local function CreateProfileControls(node, page, state)
         local text, message = api.Export(view.selected)
         if not text then Message(message); return end
         if not view.export then
-            view.export = UI.CreateTextEditor(state.ownerName .. "ProfileExport", "Export profile", 65535)
+            view.export = UI.CreateTextEditor(state.ownerName .. api.id .. "ProfileExport", "Export profile", Lib.Core.SettingsProfiles.ExportLimit)
             view.export.save:Hide(); view.export.cancel:SetText("Close")
         end
         if UI.WindowStack then UI.WindowStack.SetOwner(view.export, state.window) end
         view.export:Open(text); view.export.edit:HighlightText(); view.export:SetMessage("Copy the selected text with Ctrl+C.", false)
         view.panel:Hide(); Message("Exported profile: " .. view.selected)
     end)
+    view.Import:SetScript("OnClick", function()
+        CommitPending(state.tree); view.panel:Hide()
+        if not view.import then
+            view.import = UI.CreateTextEditor(state.ownerName .. api.id .. "ProfileImport", "Import profile", Lib.Core.SettingsProfiles.ExportLimit, function(value)
+                local ok, message = api.Import(value)
+                if not ok then view.import:SetMessage(message,true);return false end
+                Message(message)
+                return true
+            end)
+            view.import.save:SetText("Import")
+            view.import.cancel:ClearAllPoints();view.import.cancel:SetPoint("BOTTOMRIGHT",view.import,"BOTTOMRIGHT",-92,18)
+            view.import.save:ClearAllPoints();view.import.save:SetPoint("LEFT",view.import.cancel,"RIGHT",6,0)
+            UI.Window.StyleProjectDialog(view.import,"import")
+            if UI.WindowStack then UI.WindowStack.SetOwner(view.import, state.window) end
+        end
+        if view.export then view.export:Hide() end
+        view.import:Open("")
+        view.import:SetMessage("Paste the text from Export with Ctrl+V.",false)
+    end)
+    view.ResetAll:SetScript("OnClick", function()
+        CommitPending(state.tree);view.panel:Hide()
+        Confirm(state, "Reset All Settings", "Reset all settings for this profile to defaults? Saved raid, loot and guild data are retained.", "Reset", function()
+            local _, message = api.ResetDefaults()
+            Message(message)
+        end)
+    end)
     view.Close = function()
         view.panel:Hide(); if view.export then view.export:Hide() end
+        if view.import then view.import:Hide() end
         if state.profileConfirm then state.profileConfirm:Hide() end
     end
     view.frame:SetScript("OnHide", view.Close)
@@ -297,7 +327,7 @@ local function CreateProfileControls(node, page, state)
                     control.bootyFlowWidth = math.min(control == view.current and 180 or width, NaturalLabelWidth(control))
                     control:SetWidth(control.bootyFlowWidth); control:SetHeight(math.max(16, NaturalLabelHeight(control, control.bootyFlowWidth)))
                 elseif control == view.name or control == view.select then control.bootyFlowWidth = math.min(180, width)
-                else control.bootyFlowWidth = 58; control.bootyFlowFitLabel = true end
+                else control.bootyFlowWidth = math.min(control.bootyProfileActionWidth,width); control.bootyFlowFitLabel = true end
             end
             top = UI.LayoutFlow(view.frame, controls, 0, top, width, 6) + 8
         end
@@ -529,7 +559,10 @@ local function LayoutSpecialField(node, page, x, y, width)
         NaturalLabelWidth(node.preview)
         local height = NaturalLabelHeight(node.preview, width)
         node.preview:SetWidth(width); node.preview:SetHeight(height)
-        node.preview:ClearAllPoints(); node.preview:SetPoint("TOPLEFT", control, "BOTTOMLEFT", 0, -6)
+        node.preview:ClearAllPoints()
+        if node.field.inlineLabel then
+            node.preview:SetPoint("TOPLEFT",page,"TOPLEFT",x,y-node.height+4)
+        else node.preview:SetPoint("TOPLEFT",control,"BOTTOMLEFT",0,-6) end
         node.preview:Show(); node.height = node.height + height + 6
     end
     control:Show()
@@ -618,7 +651,7 @@ local function AddProfiles(state, product, providers)
     state.ProfileContexts={[product.id or product.name]=state.ProfileContext}
     local children={}
     local function AddProfile(owner,api,caption)
-        local node={key="profileControls",text="Current profile Load profile New profile Save Add Delete Export",profileControls=true,profileContext=api}
+        local node={key="profileControls",text="Current profile Load profile New profile Save Add Delete Export Import Reset All Settings",profileControls=true,profileContext=api}
         if api==state.ProfileContext then state.profileNode=node end
         if suite then table.insert(children,{key=caption,text=caption,productId=owner.id,expanded=false,children={node},icon=UI.GetProductIcon and UI.GetProductIcon(owner)})
         else table.insert(children,node) end
@@ -684,19 +717,6 @@ function SettingsHost.CreatePanel(parent, product, host, options)
         if not ok then error(failure, 0) end
     end
     state.search:SetScript("OnEscapePressed", function() this:SetText(""); this:ClearFocus() end)
-    if state.ProfileContext then
-        state.reset = UI.CreateButton(state.toolbar, nil, "Reset", 58, 24); UI.StyleActionButton(state.reset)
-        state.reset:SetPoint("RIGHT", state.toolbar, "RIGHT", 0, 0)
-        UI.AttachTooltip(state.reset, "Reset settings to defaults", "Reset only this addon's preferences. Other addons and saved data are retained.")
-        state.reset:SetScript("OnClick", function()
-            CommitPending(state.tree)
-            Confirm(state, "Reset settings", "Reset this addon's settings to defaults?", "Reset", function()
-                local _, message = state.ProfileContext.ResetDefaults()
-                if state.profiles then state.profiles.status:SetText(message) elseif host.Print then host.Print(message) end
-                state.Reflow()
-            end)
-        end)
-    end
     state.viewport:EnableMouseWheel(true)
     local function Cleanup()
         CommitPending(state.tree); CloseChoices(state.tree); state.search:ClearFocus()
@@ -775,9 +795,18 @@ local function LayoutNavigationField(node,page,state,x,y,width)
     elseif not state.geometryOnly then Synchronize(node) end
     node.layoutVisible=true
     local control,kind=node.control,node.field.type
-    if kind=="heading" or kind=="status" or kind=="action" or node.preview or node.field.fullWidth then
+    if kind=="action" then
+        local actionWidth=math.min(width,node.field.actionWidth or 180)
+        if node.field.resetKeys then
+            actionWidth=math.min(width,NaturalLabelWidth(control.label)+24)
+            x=x+width-actionWidth
+        end
+        node.bootyWrapWidth=actionWidth
+        return LayoutSpecialField(node,page,x,y,actionWidth)
+    end
+    if kind=="heading" or kind=="status" or node.preview or node.field.fullWidth then
         node.bootyWrapWidth=width
-        return LayoutSpecialField(node,page,x,y,kind=="action" and math.min(180,width) or width)
+        return LayoutSpecialField(node,page,x,y,width)
     end
     return UI.LayoutSettingsField(node,page,x,y,width)
 end
@@ -907,27 +936,19 @@ AttachNavigation=function(state,product,host,embedded,geometryOwner,providers)
         state.toolbar:SetHeight(28)
         local gap = 6
         local searchWidth = math.min(300, math.max(45, math.floor(fullWidth * 0.34)))
-        local showReset = state.reset and not (selected and selected.contentPage)
-        local resetWidth = showReset and (fullWidth < 220 and 45 or 58) or 0
         state.search:ClearAllPoints()
         state.search:SetPoint("RIGHT",state.toolbar,"RIGHT",0,0)
         state.search:SetWidth(searchWidth)
         state.pageTitle:ClearAllPoints()
         state.pageTitle:SetPoint("LEFT",state.toolbar,"LEFT",0,0)
-        state.pageTitle:SetWidth(math.max(1, fullWidth - searchWidth - resetWidth - gap * (showReset and 2 or 1)))
+        state.pageTitle:SetWidth(math.max(1, fullWidth - searchWidth - gap))
         state.pageTitle:SetHeight(26)
         state.pageTitle:SetText(selected and (selected.navigationText or selected.text) or "No matching settings")
-        if state.reset then
-            state.reset:ClearAllPoints()
-            state.reset:SetPoint("RIGHT",state.search,"LEFT",-gap,0)
-            state.reset:SetWidth(resetWidth)
-        end
         local viewHeight=math.max(1,height-38)
         if selected and selected.contentPage then
             if not state.content then state.content=UI.CreateSettingsContent(surface,{window=state.window,Print=host.Print}) end
             state.content:Layout(x,-34,fullWidth,viewHeight)
             state.viewport:Hide();state.scrollBar:Hide()
-            if state.reset then state.reset:Hide() end
             local ok,reason=state.content:Show(selected)
             if ok==false then error(reason or "Settings page could not be shown.",0) end
             return
@@ -937,7 +958,6 @@ AttachNavigation=function(state,product,host,embedded,geometryOwner,providers)
             if hidden==false then error(reason or "Settings page cleanup refused.",0) end
         end
         state.viewport:Show()
-        if state.reset then state.reset:Show() end
         local gutter = UI.SettingsScrollGutter
         local contentWidth,contentHeight,overflow,maximum=UI.ResolveScrollLayout(fullWidth,viewHeight,gutter,Measure)
         state.viewportHeight,state.maximumScroll=viewHeight,maximum
@@ -1086,19 +1106,6 @@ function SettingsHost.Open(product, host, providers)
     state.search:SetPoint("LEFT", state.toolbar, "LEFT", 0, 0); state.search:SetHeight(24)
     UI.AttachTooltip(state.search, "Search settings", "Filter labels and their full section path. Open sections to inspect matching fields.")
     state.search:SetScript("OnEscapePressed", function() this:SetText(""); this:ClearFocus() end)
-    if state.ProfileContext then
-        state.reset = UI.CreateButton(state.toolbar, nil, "Reset", 58, 24)
-        UI.StyleActionButton(state.reset); state.reset:SetPoint("RIGHT", state.toolbar, "RIGHT", 0, 0)
-        UI.AttachTooltip(state.reset, "Reset settings to defaults", "Reset preferences in this profile context, including options outside the current page or search. Saved raids, loot and guild data are retained.")
-        state.reset:SetScript("OnClick", function()
-            CommitPending(state.tree)
-            Confirm(state, "Reset settings", "Reset these settings to defaults? Saved raids, loot and guild data are retained.", "Reset", function()
-                local _, message = state.ProfileContext.ResetDefaults()
-                if state.profiles then state.profiles.status:SetText(message); state.Reflow()
-                elseif host.Print then host.Print(message) end
-            end)
-        end)
-    end
     serial = serial + 1
     state.viewport = UI.CreateScrollFrame("BootySettingsViewport" .. serial, window.content, "UIPanelScrollFrameTemplate")
     state.scrollBar = getglobal(state.viewport:GetName() .. "ScrollBar")

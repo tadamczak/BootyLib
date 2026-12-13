@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-dev.36 — 2026-12-13
+
+- Import exported settings into the current profile as unsaved changes.
+- Move Reset All Settings to Profile and shorten and align section resets.
+
 ## 1.1.0-dev.35 — 2026-12-13
 
 - Keep measured scrollbar ranges authoritative after native scroll notifications.

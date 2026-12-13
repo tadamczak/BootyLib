@@ -113,6 +113,106 @@ local function Encode(value)
     for _,key in ipairs(Keys(value)) do table.insert(pieces,"["..Encode(key).."]="..Encode(value[key])) end
     return "{"..table.concat(pieces,",").."}"
 end
+
+Profiles.ExportLimit=65535
+
+-- Profiles use the existing export syntax as data. Accept only the literals
+-- that the exporter writes, with a bound on nested settings.
+local function DecodeProfile(text)
+    if type(text)~="string" or string.len(text)==0 or string.len(text)>Profiles.ExportLimit then
+        error("Paste a complete profile export (up to 65535 characters).",0)
+    end
+    local cursor=1
+    local function Take(pattern)
+        local _,last,value=string.find(text,"^%s*("..pattern..")",cursor)
+        if last then cursor=last+1;return value end
+    end
+    local function Invalid()
+        error("Invalid settings profile export near character "..cursor..".",0)
+    end
+    local function Require(pattern)
+        local value=Take(pattern)
+        if not value then Invalid() end
+        return value
+    end
+    local escaped={['"']='"',['\\']='\\',r="\r",n="\n",t="\t",b="\b",f="\f",v="\v",a="\a",["\n"]="\n",["\r"]="\n"}
+    local function ReadString()
+        local chunks={}
+        while cursor<=string.len(text) do
+            local start,finish,plain=string.find(text,'^([^"\\]+)',cursor)
+            if start then
+                table.insert(chunks,plain);cursor=finish+1
+            else
+                local mark=string.sub(text,cursor,cursor);cursor=cursor+1
+                if mark=='"' then return table.concat(chunks) end
+                local first,last,digits=string.find(text,"^(%d%d?%d?)",cursor)
+                if first then
+                    local code=tonumber(digits)
+                    if code>255 then Invalid() end
+                    table.insert(chunks,string.char(code));cursor=last+1
+                else
+                    local code=string.sub(text,cursor,cursor);cursor=cursor+1
+                    if not escaped[code] then Invalid() end
+                    if code=="\r" and string.sub(text,cursor,cursor)=="\n" then cursor=cursor+1 end
+                    table.insert(chunks,escaped[code])
+                end
+            end
+        end
+        Invalid()
+    end
+    local ReadValue
+    ReadValue=function(depth, legacyArray)
+        if depth>32 then Invalid() end
+        if Take('"') then return ReadString() end
+        if Take("{") then
+            local values={}
+            if Take("}") then return values end
+            repeat
+                Require("%[")
+                local key=ReadValue(depth+1)
+                if (type(key)~="number" and type(key)~="string") or values[key]~=nil then Invalid() end
+                Require("%]");Require("=");values[key]=ReadValue(depth+1)
+            until not Take(",")
+            Require("}");return values
+        end
+        if legacyArray and Take("%[") then
+            local values={}
+            for index=1,3 do
+                if index>1 then Require(",") end
+                values[index]=ReadValue(depth+1)
+            end
+            Require("%]");return values
+        end
+        if Take("true") then return true end
+        if Take("false") then return false end
+        local number=tonumber(Take("[%+%-%.%deE]+") or "")
+        if number and number==number and number-number==0 then return number end
+        Invalid()
+    end
+    local version=Require("BOOTY_SETTINGS_PROFILE_V[12]")
+    Require("name");Require("=")
+    local name=ReadValue(1)
+    if type(name)~="string" or not Name(name) then Invalid() end
+    local function AtEnd() return not string.find(text,"%S",cursor) end
+    if version=="BOOTY_SETTINGS_PROFILE_V2" then
+        Require("profile");Require("=")
+        local profile=ReadValue(1)
+        if not Valid(profile) or profile.version~=2 or not AtEnd()
+            or (profile.owner~=nil and type(profile.owner)~="string") then Invalid() end
+        for id,section in pairs(profile.providers) do
+            if type(id)~="string" or type(section)~="table" or type(section.settings)~="table"
+                or (section.keys~=nil and type(section.keys)~="table") then Invalid() end
+        end
+        return profile
+    end
+    local settings={}
+    while not AtEnd() do
+        local key=Require("[%a_][%w_]*")
+        if settings[key]~=nil then Invalid() end
+        Require("=");settings[key]=ReadValue(1,true)
+    end
+    return {version=1,settings=settings}
+end
 local function Groups(changes)
     local byId,groups={},{}
     for _,change in ipairs(changes) do
@@ -435,6 +535,26 @@ function Profiles.Create(providers,options)
         end
         return dirty
     end
+    local function ApplyChanges(changes)
+        local written=0
+        local groups=Groups(changes)
+        local ok,snapshots=pcall(DurableSnapshots,changes)
+        if not ok then return false,tostring(snapshots) end
+        local notifying,failure=false
+        ok,failure=pcall(function()
+            BeginBatches(groups)
+            for index,change in ipairs(changes) do
+                written=index;change.group.touched=true
+                WriteField(change.field,change.db,change.value)
+            end
+            notifying=true
+            Notify(changes,groups)
+        end)
+        if not ok then return Rollback(changes,written,groups,snapshots,notifying,failure) end
+        ok,failure=EndBatches(groups,true)
+        if not ok then return Rollback(changes,written,groups,snapshots,true,failure) end
+        return true
+    end
     function context.Load(name)
         name=Name(name)
         local profile=Store()[name or ""]
@@ -463,25 +583,39 @@ function Profiles.Create(providers,options)
             end)
         end)
         if not ok then return false,tostring(failure) end
-        local written=0
-        local groups=Groups(changes)
-        local snapshots
-        ok,snapshots=pcall(DurableSnapshots,changes)
-        if not ok then return false,tostring(snapshots) end
-        local notifying=false
-        ok,failure=pcall(function()
-            BeginBatches(groups)
-            for index,change in ipairs(changes) do written=index;change.group.touched=true;WriteField(change.field,change.db,change.value) end
-            notifying=true
-            Notify(changes,groups)
-        end)
-        if not ok then
-            return Rollback(changes,written,groups,snapshots,notifying,failure)
-        end
-        ok,failure=EndBatches(groups,true)
-        if not ok then return Rollback(changes,written,groups,snapshots,true,failure) end
+        ok,failure=ApplyChanges(changes)
+        if not ok then return false,failure end
         PublishChildren(pending);Select(name);if options.onApplied then options.onApplied() end
         return true,"Loaded profile: "..name
+    end
+    function context.Import(text)
+        local ok,profile=pcall(DecodeProfile,text)
+        if not ok then return false,profile end
+        if profile.owner and profile.owner~=context.id then
+            return false,"This export belongs to a different profile. Open its Profile page to import it."
+        end
+        local changes={}
+        local failure
+        ok,failure=pcall(function()
+            Schemas(function(provider,db,field)
+                local found,value=Saved(profile,provider.id,field)
+                if not found and not (field.clearOnMissing and profile.version==2 and profile.providers[provider.id]) then return end
+                local current=Read(field,db)
+                if field.type=="checkbox" and type(current)=="boolean" and (value==0 or value==1) then value=value==1 end
+                if value~=nil and ((current~=nil and type(value)~=type(current))
+                    or (field.type=="color" and (type(value)~="table"
+                    or type(value[1])~="number" or type(value[2])~="number" or type(value[3])~="number"))) then
+                    error("Invalid value for "..(field.label or field.key)..".",0)
+                end
+                table.insert(changes,Change(provider,db,field,value))
+            end)
+        end)
+        if not ok then return false,tostring(failure) end
+        if table.getn(changes)==0 then return false,"The export has no settings for this profile." end
+        ok,failure=ApplyChanges(changes)
+        if not ok then return false,failure end
+        if options.onApplied then options.onApplied() end
+        return true,"Imported settings into the current profile."
     end
     function context.Delete(name)
         name=Name(name);local profiles=Store()

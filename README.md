@@ -30,9 +30,11 @@ Supported addons can also show their full configuration pages inside BootySuite 
 Booty Settings use a left-hand page menu. Click a branch to expand or collapse
 its pages, then click a page to edit its options. The page title, Reset and
 search share a row. Search filters option names and section paths; full addon configuration pages are found by their page names. Clearing it
-restores the prior page. In the combined Settings, Profile comes first and the addon pages follow alphabetically. The toolbar
-Reset applies to the addon or Suite context. A section's own Reset applies only
-to that section.
+restores the prior page. In the combined Settings, Profile comes first and the addon pages follow alphabetically.
+In **Profile**, use **Export** to copy a saved profile and **Import** to paste
+it as unsaved changes in the current profile. Click **Save** or **Add** to keep
+the result. **Reset All Settings** resets the selected Profile context.
+A section's own **Reset** resets only that section.
 Settings pages use a stone wall under the page menu and graphite behind the controls. Both keep their edge shading when resized.
 
 In BootySuite, the shared interface skin is under **Settings → BootySuite → General**.
