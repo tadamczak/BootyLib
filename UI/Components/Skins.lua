@@ -956,7 +956,6 @@ local function ApplyScrollBar(entry)
     -- WoW 1.12 templates own the slider thumb, arrows and visibility state.
     -- Leave them intact; replacing individual regions produced overlapping
     -- controls and a non-functional hit area on some clients.
-    if entry.track then entry.track:Hide() end
     if entry.upTexture then entry.upTexture:SetAlpha(1) end
     if entry.downTexture then entry.downTexture:SetAlpha(1) end
     if entry.upIcon then entry.upIcon:Hide() end
@@ -1342,7 +1341,10 @@ function UI.RegisterSkinnedScrollBar(slider)
     local sliderName = slider:GetName()
     local up = sliderName and getglobal(sliderName .. "ScrollUpButton") or nil
     local down = sliderName and getglobal(sliderName .. "ScrollDownButton") or nil
-    local entry = { slider = slider, upTexture = up and up:GetNormalTexture() or nil, downTexture = down and down:GetNormalTexture() or nil }
+    local track = UI.CreateTexture(slider, nil, "BACKGROUND")
+    track:SetTexture(ClassicPath("Scroll\\track.tga"))
+    track:SetAllPoints(slider)
+    local entry = { slider = slider, track = track, upTexture = up and up:GetNormalTexture() or nil, downTexture = down and down:GetNormalTexture() or nil }
     slider.bootyScrollSkinEntry = entry
     Skins.scrollbars[table.getn(Skins.scrollbars) + 1] = entry
     ApplyScrollBar(entry)

@@ -1233,6 +1233,7 @@ function UI.CreateArtworkFade(parent, artwork, edges, layer)
     end
 
     local visible = false
+    local lastTopDepth, lastBottomDepth, lastSideDepth
     return function(width, height)
         local show = width > 0 and height > 0
         if show ~= visible then
@@ -1243,13 +1244,15 @@ function UI.CreateArtworkFade(parent, artwork, edges, layer)
             if left then left[method](left); right[method](right) end
         end
         local verticalDepth = compact and math.min(5, height / 4) or math.min(36, height / 2)
-        if top then top:SetHeight((battlefield or not allEdges) and math.min(240, height / 2) or verticalDepth) end
-        if bottom then bottom:SetHeight(verticalDepth) end
+        local topDepth = (battlefield or not allEdges) and math.min(240, height / 2) or verticalDepth
+        if top and topDepth ~= lastTopDepth then top:SetHeight(topDepth); lastTopDepth = topDepth end
+        if bottom and verticalDepth ~= lastBottomDepth then bottom:SetHeight(verticalDepth); lastBottomDepth = verticalDepth end
         if left then
             local horizontalDepth = compact and math.min(48, width / 8)
                 or graphite and math.min(64, width / 12) or math.min(360, width / 2)
-            left:SetWidth(horizontalDepth)
-            right:SetWidth(horizontalDepth)
+            if horizontalDepth ~= lastSideDepth then
+                left:SetWidth(horizontalDepth); right:SetWidth(horizontalDepth); lastSideDepth = horizontalDepth
+            end
         end
     end
 end

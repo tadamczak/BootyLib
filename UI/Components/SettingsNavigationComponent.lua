@@ -6,7 +6,7 @@ local wallBackdrop = {
     tile = true,
     tileSize = 384,
 }
-local wallTint, wallSideOpacity, wallEndOpacity = 0.90, 0.65, 0.45
+local wallTint, wallSideOpacity, wallEndOpacity = 0.82, 0.65, 0.45
 local graphitePath = "Interface\\AddOns\\BootyLib\\Textures\\GraphiteBackground.tga"
 
 local function CreateWallShade(frame, axis, firstCorner, secondCorner, startAlpha, endAlpha)
@@ -75,6 +75,11 @@ function UI.CreateSettingsNavigation(parent, roots, options)
     local graphite = {path = graphitePath, aspect = 16 / 9, uvRight = 896 / 1024, uvBottom = 504 / 512,
         cover = true, fade = "graphite"}
     local setContentArtwork = UI.CreateBoundArtwork(backgroundParent, contentBounds)
+    local contentArtwork = graphite
+    function api.SetContentArtwork(style)
+        contentArtwork = style or graphite
+        setContentArtwork(contentArtwork)
+    end
     local backgroundMenuWidth
     local divider = UI.CreateTexture(parent, nil, "ARTWORK")
     divider:SetTexture(0.35, 0.35, 0.32, 0.55); divider:SetWidth(1)
@@ -344,7 +349,7 @@ function UI.CreateSettingsNavigation(parent, roots, options)
             contentBounds:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
         end
         LayoutWallShade()
-        setContentArtwork(graphite)
+        setContentArtwork(contentArtwork)
         return menuWidth+12,math.max(1,width-menuWidth-20),selected
     end
     viewport:EnableMouseWheel(true)

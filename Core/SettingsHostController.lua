@@ -116,6 +116,7 @@ local function SetValue(node, value, state)
     if node.provider.OnSettingChanged then node.provider.OnSettingChanged(field.key) end
     if node.provider.OnSettingsChanged then node.provider.OnSettingsChanged(field.key) end
     if state and state.host.ApplySettings then state.host.ApplySettings() end
+    if state and state.RefreshArtwork then state.RefreshArtwork() end
     if state and field.refreshKeys then RefreshDependents(state.tree, node);state.Reflow() end
 end
 local function CommitPending(nodes)
@@ -781,7 +782,7 @@ local function LayoutNavigationField(node,page,state,x,y,width)
     return UI.LayoutSettingsField(node,page,x,y,width)
 end
 
-AttachNavigation=function(state,product,host,embedded,geometryOwner)
+AttachNavigation=function(state,product,host,embedded,geometryOwner,providers)
     state.wrapFields=true
     local surface = embedded
     local headerSeparatorHeight = 0
@@ -823,6 +824,28 @@ AttachNavigation=function(state,product,host,embedded,geometryOwner)
         getOffset=function() return state.viewport:GetVerticalScroll() end,
         setOffset=function(value) state.viewport:SetVerticalScroll(value) end,
         refresh=function() state.Reflow() end})
+    if not embedded then
+        local artworkProviders = {}
+        for _, provider in ipairs(providers or {product}) do
+            if provider.GetSettingsArtwork then artworkProviders[provider.id] = provider.GetSettingsArtwork end
+        end
+        if next(artworkProviders) then
+            local bar=state.window.titleBar
+            local bounds=UI.CreateContainer(nil,bar)
+            bounds:SetAllPoints(bar)
+            local setHeader=UI.CreateBoundArtwork(bar,bounds,true)
+            state.RefreshArtwork=function()
+                if not state.window:IsVisible() then return end
+                local node=state.navigation.GetSelected()
+                while node and not node.productId do node=node.parent end
+                local resolve=artworkProviders[node and node.productId or product.id]
+                local header,body
+                if resolve then header,body=resolve() end
+                setHeader(header)
+                state.navigation.SetContentArtwork(body)
+            end
+        end
+    end
     local refreshEnabled=state.RefreshEnabled
     state.RefreshEnabled=function()
         refreshEnabled();state.navigation.RefreshEnabled()
@@ -872,6 +895,7 @@ AttachNavigation=function(state,product,host,embedded,geometryOwner)
             embedded:SetWidth(width);embedded:SetHeight(height)
         else width,height=math.max(1,state.window:GetWidth()-8),math.max(1,state.window:GetHeight()-38-headerSeparatorHeight) end
         local x,fullWidth,selected=state.navigation.Layout(width,height)
+        if state.RefreshArtwork then state.RefreshArtwork() end
         if embedded then
             local section=selected
             while section and state.sections[section.key]~=section do section=section.parent end
@@ -1099,7 +1123,7 @@ function SettingsHost.Open(product, host, providers)
     state.viewport.bootySettingsState = state
     state.viewport:SetScrollChild(state.page)
     state.viewport:SetScript("OnSizeChanged", function() if state.page then state.Resize() end end)
-    AttachNavigation(state,product,host)
+    AttachNavigation(state,product,host,nil,nil,providers)
     window.AttachView(state)
     Lib.Core.SettingsSearch.Apply(state.tree, "")
     SettingsHost.windows[owner] = state

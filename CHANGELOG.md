@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-dev.34 — 2026-12-13
+
+- Restore opaque scrollbar tracks, slightly dim the shared stone texture and apply product artwork to detached Settings.
+- Avoid rewriting unchanged edge shade dimensions on resize.
+
 ## 1.1.0-dev.33 — 2026-12-13
 
 - Add a full-size Dark rough texture for BootyRaider and simplify the shared artwork renderer.
