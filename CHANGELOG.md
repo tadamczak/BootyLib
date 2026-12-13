@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.28 — 2026-12-13
+
+- Allow product-owned full-panel artwork in About using the shared edge fades.
+
 ## 1.1.0-dev.27 — 2026-12-13
 
 - Put the tiled stone behind the Settings menu and graphite behind the settings fields.

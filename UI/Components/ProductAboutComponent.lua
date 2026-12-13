@@ -7,10 +7,22 @@ function BootyLib.UI.Internal.CreateProductAboutPanel(page, options)
         title:SetPoint("TOPLEFT", page, "TOPLEFT", 6, -10)
         title:Show()
     end
-    local artwork = UI.CreateTexture(page, nil, "ARTWORK")
-    artwork:SetPoint("RIGHT", page, "RIGHT", -4, 0)
-    UI.SetTextureSource(artwork, "Interface\\AddOns\\BootyLib\\Textures\\AboutArtwork", 0.066, 0.934, 0, 1)
-    artwork:SetAlpha(0.88)
+    local background = options.backgroundArtwork
+    local artwork = UI.CreateTexture(page, nil, background and "BACKGROUND" or "ARTWORK")
+    local uvRight, uvBottom, layoutFade
+    if background then
+        uvRight, uvBottom = background.uvRight or 1, background.uvBottom or 1
+        artwork:SetAllPoints(page)
+        artwork.bootyImageAspect = background.aspect
+        UI.SetTextureSource(artwork, background.path, 0, uvRight, 0, uvBottom)
+        local tint = background.tint or 1
+        artwork:SetVertexColor(tint, tint, tint, 1)
+        layoutFade = UI.CreateArtworkFade(page, artwork, true)
+    else
+        artwork:SetPoint("RIGHT", page, "RIGHT", -4, 0)
+        UI.SetTextureSource(artwork, "Interface\\AddOns\\BootyLib\\Textures\\AboutArtwork", 0.066, 0.934, 0, 1)
+        artwork:SetAlpha(0.88)
+    end
 
     local name = UI.CreateHeading(page, options.name, 1, "gold")
     name:SetPoint("CENTER", page, "LEFT", 105, 34)
@@ -49,8 +61,17 @@ function BootyLib.UI.Internal.CreateProductAboutPanel(page, options)
         footer:SetText(options.footer)
         footer:SetTextColor(unpack(UI.Theme.colors.goldText))
     end
+    local lastWidth, lastHeight
     local function ResizeArtwork()
         local pageWidth, pageHeight = UI.GetFrameSpan(page)
+        if background then
+            if not pageWidth or not pageHeight or pageWidth <= 0 or pageHeight <= 0
+                or pageWidth == lastWidth and pageHeight == lastHeight then return end
+            UI.SetAspectCoverTexCoord(artwork, pageWidth, pageHeight, 0, uvRight, 0, uvBottom)
+            layoutFade(pageWidth, pageHeight)
+            lastWidth, lastHeight = pageWidth, pageHeight
+            return
+        end
         local height = math.max(1, math.min(382, pageHeight - 12, pageWidth * 0.46))
         artwork:SetHeight(height)
         artwork:SetWidth(height * 0.868)
