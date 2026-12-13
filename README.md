@@ -34,6 +34,7 @@ restores the prior page. In the combined Settings, Profile comes first and the a
 In **Profile**, use **Export** to copy a saved profile and **Import** to paste
 it as unsaved changes in the current profile. Click **Save** or **Add** to keep
 the result. **Reset All Settings** resets the selected Profile context.
+A loaded profile enables **Save** and shows an asterisk when it has unsaved edits.
 A section's own **Reset** resets only that section.
 Settings pages use a stone wall under the page menu and graphite behind the controls. Both keep their edge shading when resized.
 

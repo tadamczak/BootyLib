@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-dev.37 — 2026-12-14
+
+- Enable profile Save only when the loaded settings have changed.
+- Align grouped Settings actions beneath their fields.
+
 ## 1.1.0-dev.36 — 2026-12-13
 
 - Import exported settings into the current profile as unsaved changes.

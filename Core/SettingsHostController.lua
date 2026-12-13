@@ -219,10 +219,11 @@ local function CreateProfileControls(node, page, state)
     local function Message(text) view.status:SetText(text or ""); state.Reflow() end
     view.Refresh = function()
         local current = api.GetCurrent()
-        view.current:SetText(current .. (api.IsDirty() and " *" or ""))
+        local dirty = api.IsDirty()
+        view.current:SetText(current .. (dirty and " *" or ""))
         if view.selected and not api.Exists(view.selected) then view.selected = nil end
         view.select:SetText(view.selected or "Select profile")
-        UI.SetButtonEnabled(view.Save,not (api.IsProtected and api.IsProtected(current)))
+        UI.SetButtonEnabled(view.Save,dirty and not (api.IsProtected and api.IsProtected(current)))
         UI.SetButtonEnabled(view.Load, view.selected ~= nil)
         UI.SetButtonEnabled(view.Delete, view.selected ~= nil and not (api.IsProtected and api.IsProtected(view.selected)))
         UI.SetButtonEnabled(view.Export, view.selected ~= nil)
@@ -893,16 +894,41 @@ AttachNavigation=function(state,product,host,embedded,geometryOwner,providers)
         end
     end
     local function Render(nodes,y,width)
-        for _,node in ipairs(nodes) do
+        local x,fieldWidth=8,math.max(1,width-16)
+        local index,lastInput=1
+        while index<=table.getn(nodes) do
+            local node=nodes[index]
             if Visible(node) then
                 if node.profileControls then
                     node.layoutVisible=true
                     local view=node.profileView or CreateProfileControls(node,state.page,state)
-                    view.Layout(8,y,math.max(1,width-16));y=y-node.height
+                    view.Layout(x,y,fieldWidth);y=y-node.height
                 elseif node.field then
-                    y=y-LayoutNavigationField(node,state.page,state,8,y,math.max(1,width-16))
+                    local field=node.field
+                    if field.type=="action" and field.row and not field.resetKeys and lastInput then
+                        local last,count=index,1
+                        while nodes[last+1] and nodes[last+1].field and nodes[last+1].field.row==field.row do
+                            last=last+1
+                            if Visible(nodes[last]) then count=count+1 end
+                        end
+                        local right=lastInput.settingsControlX+lastInput.settingsControlWidth
+                        local gap,height=8,0
+                        local buttonWidth=math.max(1,math.min(field.actionWidth or 180,(right-x-gap*(count-1))/count))
+                        local left=right-buttonWidth*count-gap*(count-1)
+                        for item=index,last do
+                            if Visible(nodes[item]) then
+                                height=math.max(height,LayoutNavigationField(nodes[item],state.page,state,left,y,buttonWidth))
+                                left=left+buttonWidth+gap
+                            end
+                        end
+                        y=y-height;index=last
+                    else
+                        y=y-LayoutNavigationField(node,state.page,state,x,y,fieldWidth)
+                        if field.type=="text" and node.settingsControlX then lastInput=node end
+                    end
                 end
             end
+            index=index+1
         end
         return y
     end
