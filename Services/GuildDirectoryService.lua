@@ -54,6 +54,16 @@ function Directory.Find(name)
     return memberIndex[string.lower(tostring(name or ""))]
 end
 
+function Directory.GetPlayerRank()
+    if api.isInGuild then
+        local member=api.isInGuild()
+        if member==false or member==0 then return nil end
+    end
+    if not api.getGuildInfo then return nil end
+    local guild,rank,index=api.getGuildInfo()
+    if type(guild)=="string" and guild~="" then return rank,index end
+end
+
 -- Publishing consumes a completed read-only guild snapshot. It neither copies
 -- durable roster data nor changes the producer's member records.
 function Directory.Publish(value)

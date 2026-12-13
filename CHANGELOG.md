@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-dev.39 — 2026-12-14
+
+- Seed product-provided Settings profiles while preserving personal profiles.
+- Expose the local character's current guild rank during roster refresh.
+
 ## 1.1.0-dev.38 — 2026-12-14
 
 - Allow unfilled inset tables to keep the shared border.

@@ -354,9 +354,12 @@ end
 function Profiles.Create(providers,options)
     options=options or {}
     local context={id=options.id or "suite",providers=providers or {}}
-    local protectedName
+    local protectedName, shippedDefault
     for _,provider in ipairs(context.providers) do
-        if provider.id==context.id then protectedName=Name(provider.protectedProfileName) end
+        if provider.id==context.id then
+            protectedName=Name(provider.protectedProfileName)
+            shippedDefault=provider.shippedDefaultProfile
+        end
     end
     function context.IsProtected(name) return protectedName~=nil and Name(name)==protectedName end
     local function Root()
@@ -768,9 +771,16 @@ function Profiles.Create(providers,options)
     context.GetStore=Store
     if protectedName then
         local profiles=Store()
-        -- Capture the live settings once, after SavedVariables/defaults load.
-        -- Later activations and Suite saves must never replace this baseline.
-        if not profiles[protectedName] or not profiles[protectedName].protected then
+        local baseline=profiles[protectedName]
+        if shippedDefault then
+            if not Valid(baseline) or not baseline.protected or baseline.factoryRevision~=shippedDefault.revision then
+                local snapshot={version=2,owner=context.id,providers={[context.id]={settings=Copy(shippedDefault.settings)}}}
+                if not profiles[shippedDefault.name] then profiles[shippedDefault.name]=Copy(snapshot) end
+                snapshot.protected=true;snapshot.factoryRevision=shippedDefault.revision
+                profiles[protectedName]=snapshot
+            end
+        elseif not baseline or not baseline.protected then
+            -- Providers without shipped values capture a baseline once.
             local snapshot=Capture();snapshot.protected=true;profiles[protectedName]=snapshot
         end
     end
