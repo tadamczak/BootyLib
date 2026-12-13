@@ -6,6 +6,7 @@ local wallBackdrop = {
     tile = true,
     tileSize = 384,
 }
+local wallTint, wallSideOpacity, wallEndOpacity = 0.90, 0.65, 0.45
 
 local function CreateWallShade(frame, axis, firstCorner, secondCorner, startAlpha, endAlpha)
     local shade = UI.CreateTexture(frame, nil, "ARTWORK")
@@ -49,11 +50,11 @@ function UI.CreateSettingsNavigation(parent, roots, options)
     local backgroundParent = options.backgroundParent or parent
     local contentFill = UI.CreateContainer(nil, backgroundParent)
     contentFill:SetBackdrop(wallBackdrop)
-    contentFill:SetBackdropColor(0.60, 0.60, 0.60, 1)
-    local leftShade = CreateWallShade(contentFill, "HORIZONTAL", "TOPLEFT", "BOTTOMLEFT", 1, 0)
-    local rightShade = CreateWallShade(contentFill, "HORIZONTAL", "TOPRIGHT", "BOTTOMRIGHT", 0, 1)
-    local topShade = CreateWallShade(contentFill, "VERTICAL", "TOPLEFT", "TOPRIGHT", 0, 0.72)
-    local bottomShade = CreateWallShade(contentFill, "VERTICAL", "BOTTOMLEFT", "BOTTOMRIGHT", 0.72, 0)
+    contentFill:SetBackdropColor(wallTint, wallTint, wallTint, 1)
+    local leftShade = CreateWallShade(contentFill, "HORIZONTAL", "TOPLEFT", "BOTTOMLEFT", wallSideOpacity, 0)
+    local rightShade = CreateWallShade(contentFill, "HORIZONTAL", "TOPRIGHT", "BOTTOMRIGHT", 0, wallSideOpacity)
+    local topShade = CreateWallShade(contentFill, "VERTICAL", "TOPLEFT", "TOPRIGHT", 0, wallEndOpacity)
+    local bottomShade = CreateWallShade(contentFill, "VERTICAL", "BOTTOMLEFT", "BOTTOMRIGHT", wallEndOpacity, 0)
     local divider = UI.CreateTexture(parent, nil, "ARTWORK")
     divider:SetTexture(0.35, 0.35, 0.32, 0.55); divider:SetWidth(1)
     local maximum = 0

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-dev.25 — 2026-12-13
+
+- Brighten the Settings stone wall and soften its edge fades.
+
 ## 1.1.0-dev.24 — 2026-12-12
 
 - Keep the standalone Raider title and crossed swords above the sky when the window opens or regains focus, and blend the sky gently on all four sides.
