@@ -143,6 +143,10 @@ end
 
 function Components.CreateScrollFrame(name, parent, template)
     local frame = TrackFrame(CreateFrame("ScrollFrame", name, parent, template))
+    if template == "UIPanelScrollFrameTemplate" then
+        frame.bootyNativePanelScroll = true
+        frame.bootyNativeScrollRangeChanged = frame:GetScript("OnScrollRangeChanged")
+    end
     if name and (template == "UIPanelScrollFrameTemplate" or template == "FauxScrollFrameTemplate") then
         SetStockScrollArrows(name .. "ScrollBar")
         frame:SetScript("OnMouseWheel", StockScrollWheel)

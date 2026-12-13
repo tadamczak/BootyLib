@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-dev.35 — 2026-12-13
+
+- Keep measured scrollbar ranges authoritative after native scroll notifications.
+- Use the Settings title size on compact project dialogs.
+
 ## 1.1.0-dev.34 — 2026-12-13
 
 - Restore opaque scrollbar tracks, slightly dim the shared stone texture and apply product artwork to detached Settings.

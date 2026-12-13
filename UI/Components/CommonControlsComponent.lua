@@ -1369,13 +1369,35 @@ function UI.GetFrameSpan(frame)
     return left and right and right - left or frame:GetWidth(), bottom and top and top - bottom or frame:GetHeight()
 end
 
-function UI.ApplyScrollRange(viewport, slider, maximum)
-    local value = math.max(0, math.min(maximum, viewport:GetVerticalScroll()))
-    viewport:SetVerticalScroll(value)
+local function ApplyMeasuredScrollRange(viewport, slider, maximum)
+    local offset = viewport:GetVerticalScroll()
+    local value = math.max(0, math.min(maximum, offset))
+    if offset ~= value then viewport:SetVerticalScroll(value) end
     if slider then
-        slider:SetMinMaxValues(0, maximum); slider:SetValue(value)
+        slider:SetMinMaxValues(0, maximum)
+        if slider:GetValue() ~= value then slider:SetValue(value) end
         UI.SetScrollBarVisible(slider, maximum > 0.5)
     end
+end
+
+local function OnMeasuredScrollRangeChanged()
+    if not this:IsVisible() then
+        UI.SetScrollBarVisible(this.bootyMeasuredScrollBar, false)
+        return
+    end
+    ApplyMeasuredScrollRange(this, this.bootyMeasuredScrollBar, this.bootyMeasuredScrollMaximum)
+end
+
+function UI.ApplyScrollRange(viewport, slider, maximum)
+    if viewport.bootyNativePanelScroll and slider then
+        viewport.bootyMeasuredScrollBar, viewport.bootyMeasuredScrollMaximum = slider, maximum
+        -- Native notifications can arrive after layout. The template's
+        -- child bounds must not override a measured page or table range.
+        if viewport:GetScript("OnScrollRangeChanged") == viewport.bootyNativeScrollRangeChanged then
+            viewport:SetScript("OnScrollRangeChanged", OnMeasuredScrollRangeChanged)
+        end
+    end
+    ApplyMeasuredScrollRange(viewport, slider, maximum)
 end
 
 -- Only visible, unacknowledged controls run this animation; no data refreshes.
@@ -1632,10 +1654,12 @@ UI.LayoutSettingsScrollBar = UI.LayoutScrollBar
 -- full width and any inner table owns its own scroll position.
 function UI.CreateResponsiveCanvas(host, name)
     local viewport = UI.CreateScrollFrame(name, host, "UIPanelScrollFrameTemplate")
+    local bar = getglobal(name .. "ScrollBar")
+    UI.RegisterSkinnedScrollBar(bar)
+    UI.ApplyScrollRange(viewport, bar, 0)
     local canvas = UI.CreateContainer(nil, viewport)
     viewport:SetScrollChild(canvas)
     canvas.layoutHost, canvas.layoutViewport = host, viewport
-    UI.RegisterSkinnedScrollBar(getglobal(name .. "ScrollBar"))
     return canvas
 end
 

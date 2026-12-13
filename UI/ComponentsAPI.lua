@@ -305,6 +305,7 @@ Public.Window.CreateAttached = Internal.Window.CreateAttached
 Public.Window.CreateProjectConfirmation = Internal.Window.CreateProjectConfirmation
 Public.Window.MakeResizable = Internal.Window.MakeResizable
 Public.Window.MinimizedHeight = Internal.Window.MinimizedHeight
+Public.Window.SetCompactTitleFont = Internal.Window.SetCompactTitleFont
 Public.Window.SetProjectSurfaceOpacity = Internal.Window.SetProjectSurfaceOpacity
 Public.Window.StyleProjectDialog = Internal.Window.StyleProjectDialog
 

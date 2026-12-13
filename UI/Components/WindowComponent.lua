@@ -144,6 +144,13 @@ local function CreateHeaderArtwork(window, titleBar, content, source)
     return UpdateLayout
 end
 
+function Window.SetCompactTitleFont(title)
+    local font, _, flags = title:GetFont()
+    local size = Booty.UI.Internal.HeadingSizes[3] - 1
+    title:SetFont(font, size, flags)
+    return size
+end
+
 function Window.Create(options)
     local view
     local window = Booty.UI.Internal.CreateContainer(options.name, UIParent)
@@ -171,11 +178,10 @@ function Window.Create(options)
         Booty.UI.Internal.RegisterSkinnedSurface(titleBar, "title", { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } }, { 0.025, 0.022, 0.018, 0.98 }, { 0.42, 0.42, 0.40, 1 })
     end
     local title = Booty.UI.Internal.CreateHeading(titleBar, "", options.compact and 3 or 1, "gold", options.icon or "settings")
-    local titleFontDelta = options.titleFontDelta or (options.compact and -1)
-    if titleFontDelta then
+    if options.titleFontDelta then
         local font, size, flags = title:GetFont()
-        title:SetFont(font, size + titleFontDelta, flags)
-    end
+        title:SetFont(font, size + options.titleFontDelta, flags)
+    elseif options.compact then Window.SetCompactTitleFont(title) end
     title:SetPoint("LEFT", titleBar, "LEFT", options.plainHeader and 4 or 8, 0)
     title:SetText(options.title)
     local close = Booty.UI.Internal.CreateWindowButton(titleBar, nil, "close")
@@ -353,9 +359,8 @@ function Window.StyleProjectDialog(frame, iconKey, compactHeader)
     local titleCenter = -(4 + dividerTop) / 2
     if frame.title then
         UI.SetHeadingIcon(frame.title, iconKey or frame.title.bootyHeadingIconKey or "info")
-        local font, _, flags = frame.title:GetFont()
-        local titleSize = compactHeader and UI.HeadingSizes[3] - 2 or 13
-        frame.title:SetFont(font, titleSize, flags); frame.title:SetTextColor(unpack(UI.Theme.colors.goldText))
+        local titleSize = Window.SetCompactTitleFont(frame.title)
+        frame.title:SetTextColor(unpack(UI.Theme.colors.goldText))
         -- Center the caption and icon between the outer inset and separator.
         if frame.title.bootyHeadingIcon then frame.title.bootyHeadingIconInset = compactHeader and UI.HeadingSizes[3] + 6 or 19 end
         frame.title:ClearAllPoints(); frame.title:SetPoint("LEFT", frame, "TOPLEFT", 8, titleCenter)
