@@ -1,4 +1,4 @@
-local UI = BootyLib.UI.ComponentsAPI
+local UI = BootyLib.UI.Internal
 local Catalog = UI.ExtractedTextures
 local Assert = assert
 local Surface = {}

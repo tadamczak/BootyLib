@@ -3,15 +3,14 @@ local SettingsHost = { windows = {} }
 Lib.Core.SettingsHost = SettingsHost
 local serial = 0
 local defaultColor = {1, 1, 1}
-local icons = { ["Addon UI"] = "list", ["Game UI"] = "monitor", ["Addon Messages"] = "loot_tools", ["Profiler"] = "performance", ["Profile"] = "save", ["Keybindings"] = "link", ["Debug"] = "analyze" }
 
-local function AddPath(roots, path)
+local function AddPath(roots, path, provider)
     local children, current = roots, nil
     for _, caption in ipairs(path or {}) do
         local parent=current
         current = nil
-        for _, node in ipairs(children) do if node.text == caption and not node.field then current = node; break end end
-        if not current then current = {text = caption, key = caption, children = {}, expanded = false, parent=parent}; table.insert(children, current) end
+        for _, node in ipairs(children) do if node.text == caption and not node.field and (parent or node.productId==provider.id) then current = node; break end end
+        if not current then current = {text = caption, key = caption, children = {}, expanded = false, parent=parent,productId=not parent and provider.id or nil}; table.insert(children, current) end
         children = current.children
     end
     return children,current
@@ -35,29 +34,50 @@ function SettingsHost.BuildTree(providers, integrated, product, includeViewSetti
     for _,provider in ipairs(providers) do
         local schema=provider.GetSettings and provider.GetSettings()
         if schema and (includeViewSettings or not provider.settingsInView) then
+            -- A provider can share a menu root while retaining its own bindings and profile data.
+            local rootProvider = provider.settingsRoot or provider
             local first=provider.views and provider.views[1]
-            local caption=provider.id=="lib" and "General" or provider.name or provider.title or provider.id
+            local caption=rootProvider.id=="lib" and "General" or rootProvider.name or rootProvider.title or rootProvider.id
             for _,field in ipairs(schema.fields or {}) do
                 if not field.profileOnly and not (field.standaloneOnly and integrated) then
                     local path,source={caption},field.path or {}
                     local skip=source[1]==caption or source[1]==provider.settingsLabel or first and source[1]==first.label
                     for index=skip and 2 or 1,table.getn(source) do table.insert(path,source[index]) end
-                    local children,parent=AddPath(roots,path)
+                    local children,parent=AddPath(roots,path,rootProvider)
                     table.insert(children,{text=field.label or field.key,key=field.key,field=field,db=schema.db,provider=provider,parent=parent})
                 end
             end
             for _,group in ipairs(schema.groups or {}) do
                 local path={caption}
                 for _,part in ipairs(group.path) do table.insert(path,part) end
-                local _,node=AddPath(roots,path)
+                local _,node=AddPath(roots,path,rootProvider)
                 node.enabled,node.db=group.enabled,schema.db
             end
+            for _,page in ipairs(schema.pages or {}) do
+                if not page.integratedOnly or integrated then
+                    assert(type(schema.CreatePageView) == "function", "Settings pages require CreatePageView.")
+                    local path = {caption}
+                    for _,part in ipairs(page.path) do table.insert(path, part) end
+                    local _,node = AddPath(roots,path,rootProvider)
+                    node.contentPage = {provider = provider, create = schema.CreatePageView, value = page.value}
+                    node.enabled,node.db = page.enabled,schema.db
+                end
+            end
             for _,root in ipairs(roots) do
-                if root.key==caption then root.productId=provider.id;root.icon=UI.GetProductIcon and UI.GetProductIcon(provider) or first and first.icon or "settings" end
+                if root.productId == rootProvider.id then
+                    local rootView = rootProvider.views and rootProvider.views[1]
+                    root.icon = UI.GetProductIcon and UI.GetProductIcon(rootProvider) or rootView and rootView.icon or "settings"
+                end
             end
         end
     end
-    for index,root in ipairs(roots) do if root.key=="General" then table.remove(roots,index);table.insert(roots,1,root);break end end
+    if integrated then
+        table.sort(roots, function(left, right)
+            local leftName, rightName = string.lower(left.text), string.lower(right.text)
+            if leftName == rightName then return left.productId < right.productId end
+            return leftName < rightName
+        end)
+    end
     Lib.Core.SettingsSearch.Index(roots)
     return roots
 end
@@ -96,12 +116,15 @@ local function SetValue(node, value, state)
     if node.provider.OnSettingChanged then node.provider.OnSettingChanged(field.key) end
     if node.provider.OnSettingsChanged then node.provider.OnSettingsChanged(field.key) end
     if state and state.host.ApplySettings then state.host.ApplySettings() end
+    if state and state.RefreshArtwork then state.RefreshArtwork() end
     if state and field.refreshKeys then RefreshDependents(state.tree, node);state.Reflow() end
 end
 local function CommitPending(nodes)
     for _, node in ipairs(nodes) do
         if node.field and node.control and node.control.CommitValue and node.control.bootyEditing then
-            node.control:CommitValue(); node.control:ClearFocus()
+            local ok,reason=node.control:CommitValue()
+            if ok==false then error(reason or "Settings edit was not committed.",0) end
+            node.control:ClearFocus()
         end
         if node.children then CommitPending(node.children) end
     end
@@ -179,24 +202,28 @@ local function CreateProfileControls(node, page, state)
     end
     local function Action(text, width)
         local button = UI.CreateButton(view.frame, nil, text, width or 58, 20)
+        button.bootyProfileActionWidth = width or 58
         UI.StyleActionButton(button); UI.SizeClassicButton(button,width or 58,20,1); return button
     end
     view.currentLabel, view.current = Label("Current profile:"), Label("", "gold")
     view.Save, view.Load, view.Delete, view.Export, view.Add = Action("Save"), Action("Load"), Action("Delete"), Action("Export"), Action("Add")
+    view.Import, view.ResetAll = Action("Import"), Action("Reset All Settings", 128)
     view.loadLabel, view.newLabel = Label("Load profile:"), Label("New profile:")
     view.select = UI.CreateDropdownButton(view.frame, nil, "Select profile", 180)
     view.name = UI.CreateFramedEditBox(view.frame, nil, 180); view.name:SetMaxLetters(64)
     view.status = Label("", "gold")
-    view.flows = {{view.currentLabel, view.current, view.Save}, {view.loadLabel, view.select, view.Load, view.Delete, view.Export}, {view.newLabel, view.name, view.Add}}
+    view.flows = {{view.currentLabel, view.current, view.Save}, {view.loadLabel, view.select, view.Load, view.Delete, view.Export, view.Import},
+        {view.newLabel, view.name, view.Add}, {view.ResetAll}}
     view.panel = UI.CreateDropdownPanel(view.frame, view.select, 180, 154, 20)
     view.frame.panel = view.panel
     local function Message(text) view.status:SetText(text or ""); state.Reflow() end
     view.Refresh = function()
         local current = api.GetCurrent()
-        view.current:SetText(current .. (api.IsDirty() and " *" or ""))
+        local dirty = api.IsDirty()
+        view.current:SetText(current .. (dirty and " *" or ""))
         if view.selected and not api.Exists(view.selected) then view.selected = nil end
         view.select:SetText(view.selected or "Select profile")
-        UI.SetButtonEnabled(view.Save,not (api.IsProtected and api.IsProtected(current)))
+        UI.SetButtonEnabled(view.Save,dirty and not (api.IsProtected and api.IsProtected(current)))
         UI.SetButtonEnabled(view.Load, view.selected ~= nil)
         UI.SetButtonEnabled(view.Delete, view.selected ~= nil and not (api.IsProtected and api.IsProtected(view.selected)))
         UI.SetButtonEnabled(view.Export, view.selected ~= nil)
@@ -252,15 +279,42 @@ local function CreateProfileControls(node, page, state)
         local text, message = api.Export(view.selected)
         if not text then Message(message); return end
         if not view.export then
-            view.export = UI.CreateTextEditor(state.ownerName .. "ProfileExport", "Export profile", 65535)
+            view.export = UI.CreateTextEditor(state.ownerName .. api.id .. "ProfileExport", "Export profile", Lib.Core.SettingsProfiles.ExportLimit)
             view.export.save:Hide(); view.export.cancel:SetText("Close")
         end
         if UI.WindowStack then UI.WindowStack.SetOwner(view.export, state.window) end
         view.export:Open(text); view.export.edit:HighlightText(); view.export:SetMessage("Copy the selected text with Ctrl+C.", false)
         view.panel:Hide(); Message("Exported profile: " .. view.selected)
     end)
+    view.Import:SetScript("OnClick", function()
+        CommitPending(state.tree); view.panel:Hide()
+        if not view.import then
+            view.import = UI.CreateTextEditor(state.ownerName .. api.id .. "ProfileImport", "Import profile", Lib.Core.SettingsProfiles.ExportLimit, function(value)
+                local ok, message = api.Import(value)
+                if not ok then view.import:SetMessage(message,true);return false end
+                Message(message)
+                return true
+            end)
+            view.import.save:SetText("Import")
+            view.import.cancel:ClearAllPoints();view.import.cancel:SetPoint("BOTTOMRIGHT",view.import,"BOTTOMRIGHT",-92,18)
+            view.import.save:ClearAllPoints();view.import.save:SetPoint("LEFT",view.import.cancel,"RIGHT",6,0)
+            UI.Window.StyleProjectDialog(view.import,"import")
+            if UI.WindowStack then UI.WindowStack.SetOwner(view.import, state.window) end
+        end
+        if view.export then view.export:Hide() end
+        view.import:Open("")
+        view.import:SetMessage("Paste the text from Export with Ctrl+V.",false)
+    end)
+    view.ResetAll:SetScript("OnClick", function()
+        CommitPending(state.tree);view.panel:Hide()
+        Confirm(state, "Reset All Settings", "Reset all settings for this profile to defaults? Saved raid, loot and guild data are retained.", "Reset", function()
+            local _, message = api.ResetDefaults()
+            Message(message)
+        end)
+    end)
     view.Close = function()
         view.panel:Hide(); if view.export then view.export:Hide() end
+        if view.import then view.import:Hide() end
         if state.profileConfirm then state.profileConfirm:Hide() end
     end
     view.frame:SetScript("OnHide", view.Close)
@@ -274,7 +328,7 @@ local function CreateProfileControls(node, page, state)
                     control.bootyFlowWidth = math.min(control == view.current and 180 or width, NaturalLabelWidth(control))
                     control:SetWidth(control.bootyFlowWidth); control:SetHeight(math.max(16, NaturalLabelHeight(control, control.bootyFlowWidth)))
                 elseif control == view.name or control == view.select then control.bootyFlowWidth = math.min(180, width)
-                else control.bootyFlowWidth = 58; control.bootyFlowFitLabel = true end
+                else control.bootyFlowWidth = math.min(control.bootyProfileActionWidth,width); control.bootyFlowFitLabel = true end
             end
             top = UI.LayoutFlow(view.frame, controls, 0, top, width, 6) + 8
         end
@@ -390,38 +444,6 @@ NaturalLabelHeight = function(label, width)
     end
     return label.bootyNaturalHeight
 end
-local function MeasureField(node)
-    local control, kind = node.control, node.field.type
-    if kind == "heading" or kind == "status" then return NaturalLabelWidth(control) end
-    if kind == "action" then return math.max(58, NaturalLabelWidth(control.label) + 24) end
-    if node.label then
-        local width = math.max(180, NaturalLabelWidth(node.label))
-        if kind == "choice" or kind == "dropdown" or kind=="multiselect" then
-            width = math.max(width, NaturalLabelWidth(control.label or control) + 32)
-            for _, option in ipairs(control.panel.options) do
-                width = math.max(width, NaturalLabelWidth(option.label or option) + (kind=="multiselect" and 44 or 32))
-            end
-        end
-        return node.field.inlineLabel and width+NaturalLabelWidth(node.label)+10 or width
-    elseif kind == "slider" then
-        local name = control:GetName()
-        local label = getglobal(name .. "Text")
-        local font, size, flags = label:GetFont()
-        if node.bootySliderMeasureText == label:GetText() and node.bootySliderMeasureFont == font and node.bootySliderMeasureSize == size and node.bootySliderMeasureFlags == flags and node.bootySliderMeasureWidth then
-            return node.bootySliderMeasureWidth
-        end
-        local caption, width = label:GetText(), NaturalLabelWidth(label)
-        label:SetText(node.text .. ": " .. tostring(node.field.min or 0)); width = math.max(width, NaturalLabelWidth(label))
-        label:SetText(node.text .. ": " .. tostring(node.field.max or 100)); width = math.max(width, NaturalLabelWidth(label))
-        label:SetText(caption)
-        width = math.max(170, width + 8,
-            NaturalLabelWidth(getglobal(name .. "Low")) + NaturalLabelWidth(getglobal(name .. "High")) + 32)
-        node.bootySliderMeasureText, node.bootySliderMeasureFont, node.bootySliderMeasureSize, node.bootySliderMeasureFlags = caption, font, size, flags
-        node.bootySliderMeasureWidth = width
-        return width
-    end
-    return (kind == "color" and 26 or control:GetWidth() + 2) + NaturalLabelWidth(control.label) + 4
-end
 local function FieldLabelWidth(node, label, width)
     local natural = NaturalLabelWidth(label)
     if not node.bootyWrapWidth then return natural end
@@ -450,7 +472,7 @@ local function MeasureFieldHeight(node, width)
     if node.label and node.field.inlineLabel then height=math.max(control:GetHeight(),labelHeight)+10 end
     return height,bottom,top
 end
-local function LayoutField(node, page, x, y, width)
+local function LayoutSpecialField(node, page, x, y, width)
     local control, kind = node.control, node.field.type
     if kind == "heading" or kind == "status" then
         node.height=MeasureFieldHeight(node,width)
@@ -538,88 +560,16 @@ local function LayoutField(node, page, x, y, width)
         NaturalLabelWidth(node.preview)
         local height = NaturalLabelHeight(node.preview, width)
         node.preview:SetWidth(width); node.preview:SetHeight(height)
-        node.preview:ClearAllPoints(); node.preview:SetPoint("TOPLEFT", control, "BOTTOMLEFT", 0, -6)
+        node.preview:ClearAllPoints()
+        if node.field.inlineLabel then
+            node.preview:SetPoint("TOPLEFT",page,"TOPLEFT",x,y-node.height+4)
+        else node.preview:SetPoint("TOPLEFT",control,"BOTTOMLEFT",0,-6) end
         node.preview:Show(); node.height = node.height + height + 6
     end
     control:Show()
     return node.height
 end
 local function Visible(node) return node.visible ~= false end
-local function ToggleAccordion()
-    -- Lua 5.0 clears a generic-for variable after traversal.
-    -- Resolve the clicked node from its pooled control instead.
-    local selected = this.bootySettingsNode
-    if not SettingsHost.IsNodeEnabled(selected) then return end
-    selected.expanded = not selected.expanded; this.bootySettingsState.Reflow()
-end
-local function LayoutNodes(nodes, page, state, depth, y)
-    local index = 1
-    while index <= table.getn(nodes) do
-        local node = nodes[index]
-        local shown = Visible(node)
-        if shown then
-            node.layoutVisible = true
-            local x = depth * 18
-            if node.profileControls then
-                local view = node.profileView or CreateProfileControls(node, page, state)
-                view.Layout(x, y, math.max(1, page:GetWidth() - x - 4)); y = y - node.height
-            elseif node.field and node.field.fullWidth then
-                local width=math.max(1,page:GetWidth()-x-4)
-                node.bootyWrapWidth=width
-                if not node.control then CreateField(node,page,state);Synchronize(node)
-                elseif not state.geometryOnly then Synchronize(node) end
-                y=y-LayoutField(node,page,x,y,width)
-            elseif node.field then
-                local items = node.gridItems
-                if not items then
-                    items = {bootyNoWrap = not state.wrapFields, bootyMeasureItem = MeasureField, bootyMeasureHeight = MeasureFieldHeight, bootyLayoutItem = LayoutField}
-                    node.gridItems = items
-                end
-                while table.getn(items) > 0 do table.remove(items) end
-                while index <= table.getn(nodes) and nodes[index].field do
-                    local fieldNode = nodes[index]
-                    if fieldNode.field.fullWidth then break end
-                    if fieldNode.field.row~=node.field.row then break end
-                    if fieldNode ~= node and (node.field.preview or fieldNode.field.preview) then break end
-                    if Visible(fieldNode) then
-                        fieldNode.layoutVisible = true
-                        fieldNode.bootyWrapWidth = state.wrapFields and math.max(1, page:GetWidth() - x - 4) or nil
-                        if not fieldNode.control then CreateField(fieldNode, page, state); Synchronize(fieldNode)
-                        elseif not state.geometryOnly then Synchronize(fieldNode) end
-                        table.insert(items, fieldNode)
-                    end
-                    index = index + 1
-                end
-                y = y - UI.Settings.LayoutGrid(page, items, x, y, math.max(1, page:GetWidth() - x - 4), 0)
-                state.requiredContentWidth = math.max(state.requiredContentWidth, x + items.bootyRequiredWidth + 4)
-                index = index - 1
-            else
-                if not node.control then
-                    if depth == 0 then node.control = UI.Settings.CreateSectionAccordion(page, node.text, 0, 0, state.sectionHeadingLevel or 2, node.icon or icons[node.text] or "list")
-                    else node.control = UI.Settings.CreateAccordion(page, node.text, 0) end
-                    node.control.bootySettingsNode = node
-                    node.control.bootySettingsState = state
-                    node.control:SetScript("OnClick", ToggleAccordion)
-                end
-                if node.bootyLayoutX ~= x or node.bootyLayoutY ~= y then
-                    node.control:ClearAllPoints(); node.control:SetPoint("TOPLEFT", page, "TOPLEFT", x, y)
-                    node.control:SetPoint("TOPRIGHT", page, "TOPRIGHT", -4, y)
-                    node.bootyLayoutX, node.bootyLayoutY = x, y
-                end
-                if node.bootyLayoutExpanded ~= node.expanded then
-                    if node.control.indicator then node.control.indicator:SetText(node.expanded and "-" or "+") end
-                    if node.control.SetExpanded then node.control:SetExpanded(node.expanded) end
-                    node.bootyLayoutExpanded = node.expanded
-                end
-                if not node.control:IsShown() then node.control:Show() end
-                y = y - (depth == 0 and 38 or 30)
-                if node.expanded then y = LayoutNodes(node.children, page, state, depth + 1, y) end
-            end
-        end
-        index = index + 1
-    end
-    return y
-end
 local function ClearLayout(nodes)
     for _, node in ipairs(nodes) do
         node.layoutVisible = false
@@ -628,7 +578,11 @@ local function ClearLayout(nodes)
 end
 local function CloseChoices(nodes)
     for _, node in ipairs(nodes) do
-        if node.control and node.control.panel then node.control.panel:Hide() end
+        if node.control and node.control.ClosePicker then node.control:ClosePicker() end
+        if node.control and node.control.panel then
+            local ok,reason=node.control.panel:Hide()
+            if ok==false then error(reason or "Settings choice cleanup refused.",0) end
+        end
         if node.children then CloseChoices(node.children) end
     end
 end
@@ -646,6 +600,10 @@ local function RefreshNodes(nodes)
     for _, node in ipairs(nodes) do
         if node.field and node.control then
             local enabled = SettingsHost.IsNodeEnabled(node)
+            if node.navigationLabel then
+                node.navigationLabel:SetTextColor(unpack(enabled and UI.TextColors.white or UI.TextColors.gray))
+                node.navigationValue:SetAlpha(enabled and 1 or 0.42)
+            end
             if node.field.type == "heading" or node.field.type == "status" then
                 -- Informational rows are labels, never editable or disabled inputs.
             elseif node.field.type == "checkbox" then UI.Settings.SetCheckboxEnabled(node.control, enabled)
@@ -675,26 +633,6 @@ local function RefreshNodes(nodes)
         end
     end
 end
-local function ApplyFieldMinimum(state)
-    if state.applyingMinimum then return end
-    local inset = state.viewport.bootyWidthInset or 16
-    local maximum = math.max(320, math.min(1100, UIParent:GetWidth() - 32))
-    local required = math.max(math.min(350, maximum), state.requiredContentWidth + inset + (state.viewport.bootyScrollGutter or 0))
-    local width = math.min(required, maximum)
-    state.requiredWindowWidth, state.maximumWindowWidth = required, maximum
-    state.minimumWidthFailure = required > maximum and "Natural settings fields exceed the available window width." or nil
-    -- The longest indivisible field also bounds a one-column window. Reserving
-    -- the gutter here follows the resolved layout, never a permanent scrollbar.
-    state.window:SetMinResize(width, math.min(420, math.max(260, UIParent:GetHeight() - 32)))
-    if state.window:GetWidth() < width then
-        state.applyingMinimum = true
-        state.window:SetWidth(width)
-        state.applyingMinimum = nil
-        -- The native size event is suppressed by the outer reflow guard. Resolve
-        -- the new owner rectangle here, without entering a second outer refresh.
-        UI.Settings.UpdateScroll(state.viewport, state.page, state.page.settingsContentHeight)
-    end
-end
 local function ResizeSettingsTick()
     local state = this.bootySettingsState
     this:SetScript("OnUpdate", nil)
@@ -714,9 +652,9 @@ local function AddProfiles(state, product, providers)
     state.ProfileContexts={[product.id or product.name]=state.ProfileContext}
     local children={}
     local function AddProfile(owner,api,caption)
-        local node={key="profileControls",text="Current profile Load profile New profile Save Add Delete Export",profileControls=true,profileContext=api}
+        local node={key="profileControls",text="Current profile Load profile New profile Save Add Delete Export Import Reset All Settings",profileControls=true,profileContext=api}
         if api==state.ProfileContext then state.profileNode=node end
-        if suite then table.insert(children,{key=caption,text=caption,expanded=false,children={node},icon=UI.GetProductIcon and UI.GetProductIcon(owner)})
+        if suite then table.insert(children,{key=caption,text=caption,productId=owner.id,expanded=false,children={node},icon=UI.GetProductIcon and UI.GetProductIcon(owner)})
         else table.insert(children,node) end
     end
     AddProfile(product,state.ProfileContext,suite and "BootySuite" or "General")
@@ -726,13 +664,14 @@ local function AddProfiles(state, product, providers)
             if api then state.ProfileContexts[provider.id]=api;AddProfile(provider,api,provider.name) end
         end
     end
-    table.insert(state.tree,state.tree[1] and state.tree[1].key=="General" and 2 or 1,{key="Profile",text="Profile",expanded=false,children=children})
+    table.insert(state.tree,1,{key="Profile",text="Profile",expanded=false,children=children})
     Lib.Core.SettingsSearch.Index(state.tree)
 end
 
 -- Product pages share the same schema controls and profile transactions as the
 -- detached window. Their host owns geometry; only actual overflow adds a gutter.
-function SettingsHost.CreatePanel(parent, product, host)
+local AttachNavigation
+function SettingsHost.CreatePanel(parent, product, host, options)
     local frame = UI.CreateContainer(nil, parent); frame:SetAllPoints(parent); frame:Hide()
     local state = {frame = frame, host = host, ownerName = product.name .. "Options", window = host.window or frame, wrapFields = true}
     state.tree = SettingsHost.BuildTree({product}, false, product, true)
@@ -741,15 +680,25 @@ function SettingsHost.CreatePanel(parent, product, host)
         for _, child in ipairs(root.children or {}) do if child.key == "General" then child.expanded = true end end
     end
     AddProfiles(state, product, {product})
+    state.allTree,state.sections,state.selectionOrder=state.tree,{},{}
+    for _,root in ipairs(state.tree) do
+        if root.productId==product.id then
+            for _,section in ipairs(root.children) do state.sections[section.key]=section;table.insert(state.selectionOrder,section.key) end
+        else state.sections[root.key]=root;table.insert(state.selectionOrder,root.key) end
+    end
+    if options and options.prepareSections then options.prepareSections(state.sections) end
+    local function Reparent(nodes,owner)
+        for _,node in ipairs(nodes) do node.parent=owner;if node.children then Reparent(node.children,node) end end
+    end
+    Reparent(state.tree,nil);Lib.Core.SettingsSearch.Index(state.tree)
     state.toolbar = UI.CreateToolbarSurface(frame, false, true); state.toolbar:SetHeight(32)
     state.search = UI.CreateFramedEditBox(state.toolbar, nil, 250)
     state.search:SetPoint("LEFT", state.toolbar, "LEFT", 0, 0); state.search:SetHeight(24)
     UI.AttachTooltip(state.search, "Search settings", "Filter labels and their full section path. Open sections to inspect matching fields.")
-    UI.AttachPlaceholder(state.search, "Search settings")
     serial = serial + 1
     state.viewport = UI.CreateScrollFrame("BootySettingsPanelViewport" .. serial, frame, "UIPanelScrollFrameTemplate")
     state.scrollBar = getglobal(state.viewport:GetName() .. "ScrollBar")
-    if state.scrollBar then UI.RegisterSkinnedScrollBar(state.scrollBar) end
+    UI.ConfigureSettingsScrollBar(state.scrollBar)
     state.page = UI.CreateContainer(nil, state.viewport); state.page.bootyTextSizeDelta = -2
     state.page:SetWidth(1); state.page:SetHeight(1); state.viewport:SetScrollChild(state.page)
     state.RefreshPreviews = function()
@@ -761,65 +710,15 @@ function SettingsHost.CreatePanel(parent, product, host)
         if changed and not state.reflowBusy then state.Reflow() end
     end
     state.RefreshEnabled = function() RefreshNodes(state.tree); state.RefreshPreviews() end
-    local function Measure(width)
-        state.page:SetWidth(width); ClearLayout(state.tree); state.requiredContentWidth = 1
-        local y = LayoutNodes(state.tree, state.page, state, 0, -4)
-        HideUnused(state.tree)
-        state.page.settingsContentHeight = math.max(1, -y + 4)
-        return state.page.settingsContentHeight
-    end
-    local function Layout()
-        state.window = host.window or frame
-        local width, height = UI.GetFrameSpan(parent)
-        width, height = math.max(1, width), math.max(1, height)
-        frame:SetWidth(width); frame:SetHeight(height)
-        state.toolbar:ClearAllPoints(); state.toolbar:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -4)
-        state.toolbar:SetWidth(math.max(1, width - 16))
-        state.search:SetWidth(math.max(1, math.min(250, width - 16 - (state.reset and 66 or 0))))
-        CloseChoices(state.tree)
-        local fullWidth, viewportHeight = math.max(1, width - 16), math.max(1, height - 48)
-        local contentWidth, contentHeight, overflow, maximum = UI.ResolveScrollLayout(fullWidth, viewportHeight, 20, Measure)
-        state.viewportHeight, state.maximumScroll = viewportHeight, maximum
-        state.viewport.bootyScrollGutter = overflow and 20 or 0
-        state.viewport:ClearAllPoints(); state.viewport:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -40)
-        state.viewport:SetWidth(contentWidth); state.viewport:SetHeight(viewportHeight)
-        state.page:SetWidth(contentWidth); state.page:SetHeight(contentHeight)
-        if state.scrollBar then
-            state.scrollBar:ClearAllPoints(); state.scrollBar:SetPoint("TOPLEFT", frame, "TOPLEFT", contentWidth + 12, -56)
-            state.scrollBar:SetWidth(16); state.scrollBar:SetHeight(math.max(1, viewportHeight - 32))
-        end
-        UI.ApplyScrollRange(state.viewport, state.scrollBar, maximum)
-        state.RefreshEnabled()
-    end
     state.Reflow = function()
         if state.reflowBusy or not frame:IsVisible() then return end
         state.reflowBusy = true
-        local ok, failure = pcall(Layout)
+        local ok, failure = pcall(state.Layout)
         state.reflowBusy = nil
         if not ok then error(failure, 0) end
     end
-    state.search:SetScript("OnTextChanged", function()
-        Lib.Core.SettingsSearch.Apply(state.tree, this:GetText()); state.viewport:SetVerticalScroll(0); state.Reflow()
-    end)
     state.search:SetScript("OnEscapePressed", function() this:SetText(""); this:ClearFocus() end)
-    if state.ProfileContext then
-        state.reset = UI.CreateButton(state.toolbar, nil, "Reset", 58, 24); UI.StyleActionButton(state.reset)
-        state.reset:SetPoint("RIGHT", state.toolbar, "RIGHT", 0, 0)
-        UI.AttachTooltip(state.reset, "Reset settings to defaults", "Reset only this addon's preferences. Other addons and saved data are retained.")
-        state.reset:SetScript("OnClick", function()
-            CommitPending(state.tree)
-            Confirm(state, "Reset settings", "Reset this addon's settings to defaults?", "Reset", function()
-                local _, message = state.ProfileContext.ResetDefaults()
-                if state.profiles then state.profiles.status:SetText(message) elseif host.Print then host.Print(message) end
-                state.Reflow()
-            end)
-        end)
-    end
     state.viewport:EnableMouseWheel(true)
-    state.viewport:SetScript("OnMouseWheel", function()
-        state.viewport:SetVerticalScroll(state.viewport:GetVerticalScroll() - (arg1 or 0) * 36)
-        UI.ApplyScrollRange(state.viewport, state.scrollBar, state.maximumScroll or 0)
-    end)
     local function Cleanup()
         CommitPending(state.tree); CloseChoices(state.tree); state.search:ClearFocus()
         CloseProfiles(state)
@@ -833,7 +732,7 @@ function SettingsHost.CreatePanel(parent, product, host)
     end
     frame:SetScript("OnHide", Cleanup)
     function state:Show() frame:Show(); self.Reflow(); return true end
-    function state:Hide() frame:Hide(); Cleanup(); return true end
+    function state:Hide() Cleanup(); frame:Hide(); return true end
     function state:Refresh()
         if not frame:IsVisible() or self.reflowBusy then return true end
         -- A setting can refresh its product while a multi-select is still open.
@@ -844,10 +743,11 @@ function SettingsHost.CreatePanel(parent, product, host)
     end
     function state:OnResize() self.Reflow() end
     Lib.Core.SettingsSearch.Apply(state.tree, "")
+    AttachNavigation(state,product,host,frame,parent)
     return state
 end
 
--- The feature-page header, tab strip and compact body follow Action Bars.
+-- Embedded hosts retain their public section selection and feature header.
 -- Domain schemas still own which settings and sections appear inside each tab.
 function SettingsHost.CreateTabbedPanel(parent,product,host,options)
     options=options or {}
@@ -855,44 +755,18 @@ function SettingsHost.CreateTabbedPanel(parent,product,host,options)
     local header=UI.CreateToolbarSurface(shell,false,true)
     local heading=UI.CreateHeading(header,product.name,2,"gold",UI.GetProductIcon(product))
     heading:SetPoint("LEFT",header,"LEFT",12,0);heading:SetHeight(24);heading:SetJustifyH("LEFT")
-    local navigation=UI.CreateToolbarSurface(shell,false,true)
     local body=UI.CreateContainer(nil,shell)
-    local state=SettingsHost.CreatePanel(body,product,host)
-    state.layoutHost=parent;state.allTree=state.tree;state.sections={};state.buttons={};state.selectionOrder={}
-    state.header,state.heading,state.navigation,state.navigationFrame=header,heading,navigation,navigation
+    local state=SettingsHost.CreatePanel(body,product,host,options)
+    state.layoutHost=parent;state.buttons={}
+    state.header,state.heading=header,heading
     state.sectionHeadingLevel=3
-    for _,root in ipairs(state.allTree) do
-        if root.productId==product.id then
-            for _,section in ipairs(root.children) do state.sections[section.key]=section;table.insert(state.selectionOrder,section.key) end
-        end
-    end
-    for _,root in ipairs(state.allTree) do
-        if root.productId~=product.id then state.sections[root.key]=root;table.insert(state.selectionOrder,root.key) end
-    end
-    if options.prepareSections then options.prepareSections(state.sections) end
-    Lib.Core.SettingsSearch.Index(state.allTree)
     local baseShow,baseHide,baseResize=state.Show,state.Hide,state.OnResize
-    local tabRow={}
     function state:SelectSection(key)
         local section=self.sections[key];if not section then return false end
-        if self.selectedSection~=key then
-            baseHide(self)
-            for _,node in ipairs(self.tree) do node.visible=false end
-            baseShow(self)
-            self.selectedSection=key;self.tree=section.children
-            Lib.Core.SettingsSearch.Apply(self.tree,"");self.search:SetText("")
-            for _,node in ipairs(self.tree) do if node.key=="General" then node.expanded=true end end
-            self.viewport:SetVerticalScroll(0)
-        end
-        for id,button in pairs(self.buttons) do UI.SetOpenButtonBorder(button,id==key,"bottom") end
-        self:OnResize();return true
-    end
-    for _,key in ipairs(state.selectionOrder) do
-        local id=key
-        local button=UI.CreateSelectionButton(navigation,nil,id,104,26)
-        button:SetScript("OnClick",function() state:SelectSection(id) end)
-        button.bootyTabWidth=math.max(82,math.ceil(button.label:GetStringWidth())+24)
-        state.buttons[id]=button;table.insert(tabRow,button)
+        self.navigation.SetQuery("");self.search:SetText("")
+        local selected=self.navigation.Select(section)
+        if selected then self.selectedSection=key;self.navigation.Expand(section) end
+        return selected
     end
     function state:OnResize()
         if not shell:IsVisible() then return end
@@ -900,22 +774,255 @@ function SettingsHost.CreateTabbedPanel(parent,product,host,options)
         shell:SetWidth(width);shell:SetHeight(height)
         header:ClearAllPoints();header:SetPoint("TOPLEFT",shell,"TOPLEFT",0,0);header:SetWidth(width);header:SetHeight(36)
         heading:SetWidth(math.max(1,width-24))
-        navigation:ClearAllPoints();navigation:SetPoint("TOPLEFT",shell,"TOPLEFT",0,-36);navigation:SetWidth(width)
-        for _,button in ipairs(tabRow) do button:SetWidth(math.min(button.bootyTabWidth,math.max(1,width-16))) end
-        local navigationHeight=UI.LayoutFlow(navigation,tabRow,8,8,math.max(1,width-16),6)+8
-        navigation:SetHeight(navigationHeight)
-        local top=36+navigationHeight+8
+        local top=36
         body:ClearAllPoints();body:SetPoint("TOPLEFT",shell,"TOPLEFT",0,-top)
         body:SetWidth(width);body:SetHeight(math.max(1,height-top))
         baseResize(self)
+        for id,section in pairs(self.sections) do self.buttons[id]=section.menuControl end
     end
     function state:Show()
         shell:Show()
-        if not self.selectedSection then return self:SelectSection(options.defaultSection or "General") end
-        self:OnResize();return baseShow(self)
+        self:OnResize();baseShow(self)
+        if not self.selectedSection then self:SelectSection(options.defaultSection or "General") end
+        self:OnResize();return true
     end
     function state:Hide() baseHide(self);shell:Hide();return true end
+    state:SelectSection(options.defaultSection or "General")
     shell:Hide();return state
+end
+
+local function LayoutNavigationField(node,page,state,x,y,width)
+    if not node.control then CreateField(node,page,state);Synchronize(node)
+    elseif not state.geometryOnly then Synchronize(node) end
+    node.layoutVisible=true
+    local control,kind=node.control,node.field.type
+    if kind=="action" then
+        local actionWidth=math.min(width,node.field.actionWidth or 180)
+        if node.field.resetKeys then
+            actionWidth=math.min(width,NaturalLabelWidth(control.label)+24)
+            x=x+width-actionWidth
+        end
+        node.bootyWrapWidth=actionWidth
+        return LayoutSpecialField(node,page,x,y,actionWidth)
+    end
+    if kind=="heading" or kind=="status" or node.preview or node.field.fullWidth then
+        node.bootyWrapWidth=width
+        return LayoutSpecialField(node,page,x,y,width)
+    end
+    return UI.LayoutSettingsField(node,page,x,y,width)
+end
+
+AttachNavigation=function(state,product,host,embedded,geometryOwner,providers)
+    state.wrapFields=true
+    local surface = embedded
+    local headerSeparatorHeight = 0
+    if not embedded then
+        -- Window.Create already applies the shared joined top edge to content.
+        -- Mount Settings below that strip so the first menu row cannot cover it.
+        headerSeparatorHeight = 6
+        surface = UI.CreateContainer(nil, state.window.content)
+        surface:SetPoint("TOPLEFT", state.window.content, "TOPLEFT", 0, -headerSeparatorHeight)
+        surface:SetPoint("BOTTOMRIGHT", state.window.content, "BOTTOMRIGHT", 0, 0)
+    end
+    local roots,initialRoot={},nil
+    for _,root in ipairs(state.tree) do
+        if host.integrated and product.id=="suite" and root.productId==product.id then initialRoot=root end
+        if (embedded or not host.integrated) and root.productId==product.id then
+            local direct=false
+            for _,node in ipairs(root.children) do if not node.children then direct=true;break end end
+            if direct then
+                root.navigationText="General";table.insert(roots,root)
+            else for _,node in ipairs(root.children) do table.insert(roots,node) end end
+        else table.insert(roots,root) end
+    end
+    local function Cleanup()
+        if state.content then
+            local ok,reason = state.content:Hide()
+            if ok == false then error(reason or "Settings page cleanup refused.",0) end
+        end
+        CommitPending(state.tree);CloseChoices(state.tree);CloseProfiles(state)
+        if state.profileConfirm then state.profileConfirm:Hide() end
+        return true
+    end
+    state.navigation=UI.CreateSettingsNavigation(surface,roots,{
+        searchRoots=state.tree,identityPrefix=product.id..":",
+        -- Detached controls are children of window.content. Keep their wall
+        -- in the same frame band, below the toolbar and scrolling controls.
+        backgroundParent=embedded or state.window.content,
+        initialRoot=initialRoot,
+        isEnabled=SettingsHost.IsNodeEnabled,beforeChange=Cleanup,
+        getOffset=function() return state.viewport:GetVerticalScroll() end,
+        setOffset=function(value) state.viewport:SetVerticalScroll(value) end,
+        refresh=function() state.Reflow() end})
+    if not embedded then
+        local artworkProviders = {}
+        for _, provider in ipairs(providers or {product}) do
+            if provider.GetSettingsArtwork then artworkProviders[provider.id] = provider.GetSettingsArtwork end
+        end
+        if next(artworkProviders) then
+            local bar=state.window.titleBar
+            local bounds=UI.CreateContainer(nil,bar)
+            bounds:SetAllPoints(bar)
+            local setHeader=UI.CreateBoundArtwork(bar,bounds,true)
+            state.RefreshArtwork=function()
+                if not state.window:IsVisible() then return end
+                local node=state.navigation.GetSelected()
+                while node and not node.productId do node=node.parent end
+                local resolve=artworkProviders[node and node.productId or product.id]
+                local header,body
+                if resolve then header,body=resolve() end
+                setHeader(header)
+                state.navigation.SetContentArtwork(body)
+            end
+        end
+    end
+    local refreshEnabled=state.RefreshEnabled
+    state.RefreshEnabled=function()
+        refreshEnabled();state.navigation.RefreshEnabled()
+        local selected=state.navigation.GetSelected()
+        if selected and not SettingsHost.IsNodeEnabled(selected) then state.Reflow() end
+    end
+    state.pageTitle=UI.CreateHeading(state.toolbar,"",2,"gold")
+    state.pageTitle:SetJustifyH("LEFT")
+    UI.SetSurfaceHorizontalBorders(state.toolbar,false,false)
+    local function HideNavigationLabels(nodes)
+        for _,node in ipairs(nodes) do
+            if not node.layoutVisible then
+                if node.navigationLabel then node.navigationLabel:Hide();node.navigationValue:Hide() end
+            end
+            if node.children then HideNavigationLabels(node.children) end
+        end
+    end
+    local function Render(nodes,y,width)
+        local x,fieldWidth=8,math.max(1,width-16)
+        local index,lastInput=1
+        while index<=table.getn(nodes) do
+            local node=nodes[index]
+            if Visible(node) then
+                if node.profileControls then
+                    node.layoutVisible=true
+                    local view=node.profileView or CreateProfileControls(node,state.page,state)
+                    view.Layout(x,y,fieldWidth);y=y-node.height
+                elseif node.field then
+                    local field=node.field
+                    if field.type=="action" and field.row and not field.resetKeys and lastInput then
+                        local last,count=index,1
+                        while nodes[last+1] and nodes[last+1].field and nodes[last+1].field.row==field.row do
+                            last=last+1
+                            if Visible(nodes[last]) then count=count+1 end
+                        end
+                        local right=lastInput.settingsControlX+lastInput.settingsControlWidth
+                        local gap,height=8,0
+                        local buttonWidth=math.max(1,math.min(field.actionWidth or 180,(right-x-gap*(count-1))/count))
+                        local left=right-buttonWidth*count-gap*(count-1)
+                        for item=index,last do
+                            if Visible(nodes[item]) then
+                                height=math.max(height,LayoutNavigationField(nodes[item],state.page,state,left,y,buttonWidth))
+                                left=left+buttonWidth+gap
+                            end
+                        end
+                        y=y-height;index=last
+                    else
+                        y=y-LayoutNavigationField(node,state.page,state,x,y,fieldWidth)
+                        if field.type=="text" and node.settingsControlX then lastInput=node end
+                    end
+                end
+            end
+            index=index+1
+        end
+        return y
+    end
+    local function Measure(width)
+        state.page:SetWidth(width);ClearLayout(state.tree)
+        local selected=state.navigation.GetSelected()
+        local y=selected and Render(selected.children,-4,width) or -4
+        HideUnused(state.tree);HideNavigationLabels(state.tree)
+        state.page.settingsContentHeight=math.max(1,-y+4)
+        return state.page.settingsContentHeight
+    end
+    state.Layout=function()
+        if not (embedded or state.window):IsVisible() then return end
+        local width,height
+        if embedded then
+            state.window=host.window or embedded
+            width,height=UI.GetFrameSpan(geometryOwner)
+            width,height=math.max(1,width),math.max(1,height)
+            embedded:SetWidth(width);embedded:SetHeight(height)
+        else width,height=math.max(1,state.window:GetWidth()-8),math.max(1,state.window:GetHeight()-38-headerSeparatorHeight) end
+        local x,fullWidth,selected=state.navigation.Layout(width,height)
+        if state.RefreshArtwork then state.RefreshArtwork() end
+        if embedded then
+            local section=selected
+            while section and state.sections[section.key]~=section do section=section.parent end
+            state.selectedSection=section and section.key or nil
+        end
+        state.toolbar:ClearAllPoints()
+        state.toolbar:SetPoint("TOPLEFT",surface,"TOPLEFT",x,-4)
+        state.toolbar:SetWidth(fullWidth)
+        state.toolbar:SetHeight(28)
+        local gap = 6
+        local searchWidth = math.min(300, math.max(45, math.floor(fullWidth * 0.34)))
+        state.search:ClearAllPoints()
+        state.search:SetPoint("RIGHT",state.toolbar,"RIGHT",0,0)
+        state.search:SetWidth(searchWidth)
+        state.pageTitle:ClearAllPoints()
+        state.pageTitle:SetPoint("LEFT",state.toolbar,"LEFT",0,0)
+        state.pageTitle:SetWidth(math.max(1, fullWidth - searchWidth - gap))
+        state.pageTitle:SetHeight(26)
+        state.pageTitle:SetText(selected and (selected.navigationText or selected.text) or "No matching settings")
+        local viewHeight=math.max(1,height-38)
+        if selected and selected.contentPage then
+            if not state.content then state.content=UI.CreateSettingsContent(surface,{window=state.window,Print=host.Print}) end
+            state.content:Layout(x,-34,fullWidth,viewHeight)
+            state.viewport:Hide();state.scrollBar:Hide()
+            local ok,reason=state.content:Show(selected)
+            if ok==false then error(reason or "Settings page could not be shown.",0) end
+            return
+        end
+        if state.content then
+            local hidden,reason=state.content:Hide()
+            if hidden==false then error(reason or "Settings page cleanup refused.",0) end
+        end
+        state.viewport:Show()
+        local gutter = UI.SettingsScrollGutter
+        local contentWidth,contentHeight,overflow,maximum=UI.ResolveScrollLayout(fullWidth,viewHeight,gutter,Measure)
+        state.viewportHeight,state.maximumScroll=viewHeight,maximum
+        state.viewport.bootyScrollGutter=overflow and gutter or 0
+        state.viewport:ClearAllPoints();state.viewport:SetPoint("TOPLEFT",surface,"TOPLEFT",x,-34)
+        state.viewport:SetWidth(contentWidth);state.viewport:SetHeight(viewHeight)
+        state.page:SetWidth(contentWidth);state.page:SetHeight(contentHeight)
+        UI.LayoutSettingsScrollBar(state.scrollBar,surface,x+contentWidth+3,-46,viewHeight-24)
+        UI.ApplyScrollRange(state.viewport,state.scrollBar,maximum)
+        if not state.geometryOnly then state.RefreshEnabled() end
+    end
+    state.search:SetScript("OnTextChanged",function()
+        if state.restoringSearch then return end
+        local ok,failure=pcall(state.navigation.SetQuery,this:GetText())
+        if not ok then
+            state.restoringSearch=true;state.search:SetText(state.navigation.GetQuery());state.restoringSearch=nil
+            error(failure,0)
+        end
+    end)
+    UI.AttachPlaceholder(state.search,"Search settings")
+    state.viewport:SetScript("OnMouseWheel",function()
+        state.viewport:SetVerticalScroll(state.viewport:GetVerticalScroll()-(arg1 or 0)*36)
+        UI.ApplyScrollRange(state.viewport,state.scrollBar,state.maximumScroll or 0)
+    end)
+    -- Refuse the close before native Hide commits visibility. The native OnHide
+    -- path also restores the window when an external caller bypasses this port.
+    local closeOwner=embedded or state.window
+    local hide=closeOwner.Hide
+    closeOwner.Hide=function(window) Cleanup();return hide(window) end
+    local minimize=not embedded and state.window.minimizeButton
+    if minimize then
+        local minimizeClick=minimize:GetScript("OnClick")
+        minimize:SetScript("OnClick",function() Cleanup();return minimizeClick() end)
+    end
+    local onHide=closeOwner:GetScript("OnHide")
+    closeOwner:SetScript("OnHide",function()
+        local ok,failure=pcall(function() Cleanup();if onHide then onHide() end end)
+        if not ok then closeOwner:Show();error(failure,0) end
+    end)
 end
 
 function SettingsHost.Toggle(product,host,providers)
@@ -946,23 +1053,6 @@ function SettingsHost.Open(product, host, providers)
         if changed and not state.reflowBusy and not state.layingOut then state.Reflow() end
     end
     state.RefreshEnabled = function() RefreshNodes(state.tree); state.RefreshPreviews() end
-    state.Layout = function()
-        CloseChoices(state.tree); ClearLayout(state.tree)
-        if state.profileNode and state.profileNode.control and state.profileNode.control.panel then state.profileNode.control.panel:Hide() end
-        if state.reset then
-            state.search:SetWidth(math.max(70, math.min(250, state.window:GetWidth() - 16 - 66)))
-        end
-        local y = -4
-        state.requiredContentWidth = 1
-        y = LayoutNodes(state.tree, state.page, state, 0, y)
-        HideUnused(state.tree)
-        state.page.settingsContentHeight = math.max(1, -y + 4)
-        if not state.geometryOnly then state.RefreshEnabled() end
-        if not state.layingOut then
-            UI.Settings.UpdateScroll(state.viewport, state.page, state.page.settingsContentHeight)
-            ApplyFieldMinimum(state)
-        end
-    end
     state.Reflow = function()
         if state.window.minimized then return end
         if state.layingOut then return state.Layout() end
@@ -984,8 +1074,12 @@ function SettingsHost.Open(product, host, providers)
             state.viewport:SetScript("OnUpdate", ResizeSettingsTick)
         end
     end
-    window = UI.Window.Create({name = product.name .. "SettingsWindow", title = product.name .. " Settings", icon = "settings", compact = true, plainHeader = true, owner = host.window,
-        viewportWidthInset = 16, viewportHeightInset = 74,
+    local compactHeader = product.compactSettingsHeader and not host.integrated
+    local titleBarHeight = compactHeader and 22 or 26
+    window = UI.Window.Create({name = product.name .. "SettingsWindow", title = product.settingsTitle or product.name .. " Settings", icon = "settings", compact = true, plainHeader = true, owner = host.window,
+        titleBarHeight = titleBarHeight, titleFontDelta = compactHeader and -2 or nil,
+        windowButtonSize = compactHeader and 16 or nil, minimizedWidth = compactHeader and 240 or nil,
+        viewportWidthInset = 16, viewportHeightInset = titleBarHeight + 48,
         attach = function(_, content)
             state.toolbar:SetParent(content); state.toolbar:SetPoint("TOPLEFT", content, "TOPLEFT", 4, -2); state.toolbar:SetPoint("TOPRIGHT", content, "TOPRIGHT", -4, -2)
             state.viewport:SetParent(content); state.viewport:SetPoint("TOPLEFT", content, "TOPLEFT", 4, -36); state.viewport:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", -4, 4)
@@ -1037,35 +1131,12 @@ function SettingsHost.Open(product, host, providers)
     state.search = UI.CreateFramedEditBox(state.toolbar, nil, 250)
     state.search:SetPoint("LEFT", state.toolbar, "LEFT", 0, 0); state.search:SetHeight(24)
     UI.AttachTooltip(state.search, "Search settings", "Filter labels and their full section path. Open sections to inspect matching fields.")
-    state.search:SetScript("OnTextChanged", function()
-        Lib.Core.SettingsSearch.Apply(state.tree, this:GetText())
-        state.viewport:SetVerticalScroll(0); state.Reflow()
-    end)
     state.search:SetScript("OnEscapePressed", function() this:SetText(""); this:ClearFocus() end)
-    UI.AttachPlaceholder(state.search, "Search settings")
-    if state.ProfileContext then
-        state.reset = UI.CreateButton(state.toolbar, nil, "Reset", 58, 24)
-        UI.StyleActionButton(state.reset); state.reset:SetPoint("RIGHT", state.toolbar, "RIGHT", 0, 0)
-        UI.AttachTooltip(state.reset, "Reset settings to defaults", "Reset only preferences for the addons shown in this window. Saved raids, loot and guild data are retained.")
-        state.reset:SetScript("OnClick", function()
-            CommitPending(state.tree)
-            Confirm(state, "Reset settings", "Reset these settings to defaults? Saved raids, loot and guild data are retained.", "Reset", function()
-                local _, message = state.ProfileContext.ResetDefaults()
-                if state.profiles then state.profiles.status:SetText(message); state.Reflow()
-                elseif host.Print then host.Print(message) end
-            end)
-        end)
-    end
     serial = serial + 1
     state.viewport = UI.CreateScrollFrame("BootySettingsViewport" .. serial, window.content, "UIPanelScrollFrameTemplate")
     state.scrollBar = getglobal(state.viewport:GetName() .. "ScrollBar")
-    if state.scrollBar then UI.RegisterSkinnedScrollBar(state.scrollBar) end
+    UI.ConfigureSettingsScrollBar(state.scrollBar)
     state.viewport:EnableMouseWheel(true)
-    state.viewport:SetScript("OnMouseWheel", function()
-        local maximum = math.max(0, state.page.settingsContentHeight - math.max(1, window:GetHeight() - 74))
-        state.viewport:SetVerticalScroll(state.viewport:GetVerticalScroll() - (arg1 or 0) * 36)
-        UI.ApplyScrollRange(state.viewport, state.scrollBar, maximum)
-    end)
     state.viewport:SetScript("OnHide", function()
         state.viewport:SetScript("OnUpdate", nil); state.resizeQueued = nil
         CommitPending(state.tree); CloseChoices(state.tree); state.search:ClearFocus()
@@ -1085,6 +1156,7 @@ function SettingsHost.Open(product, host, providers)
     state.viewport.bootySettingsState = state
     state.viewport:SetScrollChild(state.page)
     state.viewport:SetScript("OnSizeChanged", function() if state.page then state.Resize() end end)
+    AttachNavigation(state,product,host,nil,nil,providers)
     window.AttachView(state)
     Lib.Core.SettingsSearch.Apply(state.tree, "")
     SettingsHost.windows[owner] = state

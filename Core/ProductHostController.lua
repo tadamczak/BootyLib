@@ -36,6 +36,14 @@ function ProductHost.Create(product, options)
     if host.standalone then host.windows = windows end
     local definitions = {}
     for _, definition in ipairs(product.views or {}) do definitions[definition.id] = definition end
+    if host.standalone then
+        for _, definition in ipairs(product.standaloneViews or {}) do definitions[definition.id] = definition end
+        if product.standaloneHeaderArtwork then
+            host.BindHeaderArtwork = function(separatorOwner)
+                host.window.BindHeaderArtwork(separatorOwner)
+            end
+        end
+    end
     host.Print = options.Print or function(message)
         if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
             DEFAULT_CHAT_FRAME:AddMessage("|cffe0b95a[" .. product.name .. "]|r " .. tostring(message))
@@ -99,7 +107,7 @@ function ProductHost.Create(product, options)
         local maxWidth = math.max(1, math.min(definition.maxWidth or 1400, screenWidth - 24))
         local maxHeight = math.max(1, math.min(definition.maxHeight or 1000, screenHeight - 24))
         local minWidth = math.min(definition.minWidth or 350, maxWidth)
-        local minHeight = math.min(definition.minHeight or 300, maxHeight)
+        local minHeight = math.min((host.standalone and product.standaloneMinHeight) or definition.minHeight or 300, maxHeight)
         window:SetMinResize(minWidth, minHeight); window:SetMaxResize(maxWidth, maxHeight)
         local width = Finite(geometry.width) and geometry.width or definition.width or 900
         local height = Finite(geometry.height) and geometry.height or definition.height or 620
@@ -114,8 +122,11 @@ function ProductHost.Create(product, options)
     local function CreateWindow(definition)
         local id = definition.id
         local window = UI.Window.Create({ name = product.name .. "View" .. id .. instance,
-            title = definition.title or (table.getn(product.views) == 1 and product.name or definition.label),
-            icon = definition.icon, plainHeader = true, compact = true, minimizedWidth = 400, owner = false,
+            title = (host.standalone and product.standaloneViewTitle) or definition.title
+                or (table.getn(product.views) == 1 and product.name or definition.label),
+            icon = (host.standalone and product.standaloneViewIcon) or definition.icon,
+            headerArtwork = host.standalone and product.standaloneHeaderArtwork,
+            plainHeader = true, compact = true, minimizedWidth = 400, owner = false,
             viewportWidthInset = 8, viewportHeightInset = 34,
             attach = function() end,
             update = function() RequestResize(id) end,
@@ -187,6 +198,7 @@ function ProductHost.Create(product, options)
                 end
                 if clicked then clicked() end
                 if not window.minimized then
+                    if window.RefreshHeaderArtwork then window.RefreshHeaderArtwork() end
                     RestoreBounds(window, definition, Geometry(id)); ResizeContent(id)
                     if controller.Show then controller:Show() end
                     window.bootyViewShown = true
@@ -211,13 +223,13 @@ function ProductHost.Create(product, options)
             end
             if window.minimized and minimize then Invoke(minimize, minimize:GetScript("OnClick")) end
             if geometrySource and geometrySource~=window then
-                local left,bottom=geometrySource:GetLeft(),geometrySource:GetBottom()
-                window:SetWidth(geometrySource:GetWidth());window:SetHeight(geometrySource:GetHeight())
-                if Finite(left) and Finite(bottom) then
-                    window:ClearAllPoints();window:SetPoint("BOTTOMLEFT",UIParent,"BOTTOMLEFT",left,bottom)
-                end
+                RestoreBounds(window, definition, {
+                    width=geometrySource:GetWidth(), height=geometrySource:GetHeight(),
+                    left=geometrySource:GetLeft(), bottom=geometrySource:GetBottom(),
+                })
             end
             window:SetScript("OnUpdate", nil)
+            if window.RefreshHeaderArtwork then window.RefreshHeaderArtwork() end
             window.content:Show(); window.resizeGrip:Show(); window:Show(); window:Raise()
             ResizeContent(id)
             if controller.Show then controller:Show() end
@@ -357,6 +369,13 @@ function ProductHost.Create(product, options)
         local presentation, db = Store(product)
         if host.minimap then
             if db.hideMinimapIcon or presentation.minimap.hidden then host.minimap:Hide() else host.minimap:Show() end
+        end
+        if host.standalone and product.standaloneHeaderArtwork then
+            for _, window in pairs(windows) do
+                if window.RefreshHeaderArtwork and window:IsVisible() and not window.minimized then
+                    window.RefreshHeaderArtwork()
+                end
+            end
         end
     end
     host.RefreshPresentation = host.ApplySettings

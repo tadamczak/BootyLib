@@ -1,5 +1,5 @@
 local Booty = BootyLib
-local UI = Booty.UI.ComponentsAPI
+local UI = Booty.UI.Internal
 
 UI.Skins = UI.Skins or {}
 local Skins = UI.Skins
@@ -432,6 +432,9 @@ function UI.IsRoundedTextureShown(primary)
     if set and set.pooled then return set.visible==true end
     return primary:IsShown()
 end
+local projectTooltipBorder = "Interface\\AddOns\\BootyLib\\Assets\\ProjectTooltipBorder"
+local nativeTooltipBorder = "Interface\\Tooltips\\UI-Tooltip-Border"
+
 function UI.SetProjectButtonOutline(button, visible, size, color, topInset, minimumLevel, radius, extent, softEdges)
     visible=visible~=nil and visible~=false and visible~=0
     if not button.bootyProjectOutline then
@@ -507,7 +510,7 @@ function UI.SetProjectButtonOutline(button, visible, size, color, topInset, mini
         border.bootyRoundedOutlineActive = nil; border:SetAlpha(1)
     end
     local edgeSize = math.max(1, math.min(6, tonumber(size) or 2)) * 4
-    local edgeFile = softEdges == true and "Interface\\AddOns\\BootyLib\\Assets\\ProjectTooltipBorder" or "Interface\\Tooltips\\UI-Tooltip-Border"
+    local edgeFile = softEdges == true and projectTooltipBorder or nativeTooltipBorder
     if radius == nil and (border.bootyEdgeSize ~= edgeSize or border.bootyOutlineEdgeFile ~= edgeFile) then
         local backdrop = border:GetBackdrop(); backdrop.edgeSize = edgeSize; backdrop.edgeFile = edgeFile
         border:SetBackdrop(backdrop); border:SetBackdropColor(0, 0, 0, 0)
@@ -593,7 +596,8 @@ local function ApplyButtonArtwork(button, entry)
 end
 
 function UI.ApplyDropdownChoiceSurface(button)
-    button:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 8, insets = { left = 1, right = 1, top = 1, bottom = 1 } })
+    local edgeFile = button.bootyChoiceSoftEdges and projectTooltipBorder or nativeTooltipBorder
+    button:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = edgeFile, edgeSize = 8, insets = { left = 1, right = 1, top = 1, bottom = 1 } })
     button:SetBackdropColor(0.08, 0.08, 0.08, 0.95)
     if button.bootyClassicSelected then button:SetBackdropBorderColor(1, 0.78, 0.2, 1)
     else button:SetBackdropBorderColor(0.35, 0.35, 0.35, 1) end
@@ -909,7 +913,7 @@ local function ApplySurface(entry)
         t[1]:Hide(); t[3]:Hide(); t[4]:Hide(); t[5]:Hide(); t[6]:Hide(); t[7]:Hide(); t[9]:Hide()
         t[2]:ClearAllPoints(); t[2]:SetPoint("TOPLEFT",frame,"TOPLEFT",-(frame.bootyBorderOutsetLeft or 0),0); t[2]:SetPoint("TOPRIGHT",frame,"TOPRIGHT",frame.bootyBorderOutsetRight or 0,0)
         t[8]:ClearAllPoints(); t[8]:SetPoint("BOTTOMLEFT",frame,"BOTTOMLEFT",-(frame.bootyBorderOutsetLeft or 0),0); t[8]:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",frame.bootyBorderOutsetRight or 0,0)
-        if entry.kind == "title" then
+        if entry.kind == "title" or frame.bootyTransparentToolbarFill then
             -- Omit the black inner bevel authored above the visible separator.
             t[8]:SetTexCoord(6/32, 26/32, 29/32, 1); t[8]:SetHeight(3)
         end
@@ -922,6 +926,10 @@ local function ApplySurface(entry)
     if frame.bootyRowColor then UI.SetRowColor(frame, frame.bootyRowColor, frame.bootyRowAlpha) end
     if frame.bootySurfaceBorderHidden then
         SetNineSliceShown(entry.classicSkin, false); frame:SetBackdropBorderColor(0,0,0,0)
+    end
+    if frame.bootyTransparentToolbarFill then
+        if entry.classicFill then entry.classicFill:Hide() end
+        frame:SetBackdropColor(0,0,0,0)
     end
 end
 
@@ -948,7 +956,6 @@ local function ApplyScrollBar(entry)
     -- WoW 1.12 templates own the slider thumb, arrows and visibility state.
     -- Leave them intact; replacing individual regions produced overlapping
     -- controls and a non-functional hit area on some clients.
-    if entry.track then entry.track:Hide() end
     if entry.upTexture then entry.upTexture:SetAlpha(1) end
     if entry.downTexture then entry.downTexture:SetAlpha(1) end
     if entry.upIcon then entry.upIcon:Hide() end
@@ -1088,13 +1095,13 @@ local insetSurfaces = {
     inset = {compactBackdrop, {0.035, 0.035, 0.03, 1}, {0.38, 0.34, 0.24, 1}},
 }
 
-function UI.ApplyInsetSurface(frame, role)
+function UI.ApplyInsetSurface(frame, role, transparentFill)
     local style = insetSurfaces[role]
     if style[4] then
         UI.RegisterSkinnedSurface(frame, style[4], style[1], style[2], style[3])
     else
         frame:SetBackdrop(style[1])
-        frame:SetBackdropColor(unpack(style[2]))
+        frame:SetBackdropColor(unpack(transparentFill and transparent or style[2]))
         frame:SetBackdropBorderColor(unpack(style[3]))
     end
 end
@@ -1106,6 +1113,7 @@ end
 function UI.MoveEditorSurface(scroll, target)
     target:SetBackdrop(scroll:GetBackdrop())
     target:SetBackdropColor(0.02, 0.02, 0.02, 0.96)
+    UI.SetInputBorder(target)
     scroll:SetBackdrop(nil)
 end
 
@@ -1328,11 +1336,16 @@ function UI.SetClassicRowShade(row, even, hovered, selected)
 end
 
 function UI.RegisterSkinnedScrollBar(slider)
-    if not slider then return end
+    if not slider or slider.bootyScrollSkinEntry then return end
+    UI.ConfigureCompactScrollBar(slider)
     local sliderName = slider:GetName()
     local up = sliderName and getglobal(sliderName .. "ScrollUpButton") or nil
     local down = sliderName and getglobal(sliderName .. "ScrollDownButton") or nil
-    local entry = { slider = slider, upTexture = up and up:GetNormalTexture() or nil, downTexture = down and down:GetNormalTexture() or nil }
+    local track = UI.CreateTexture(slider, nil, "BACKGROUND")
+    track:SetTexture(ClassicPath("Scroll\\track.tga"))
+    track:SetAllPoints(slider)
+    local entry = { slider = slider, track = track, upTexture = up and up:GetNormalTexture() or nil, downTexture = down and down:GetNormalTexture() or nil }
+    slider.bootyScrollSkinEntry = entry
     Skins.scrollbars[table.getn(Skins.scrollbars) + 1] = entry
     ApplyScrollBar(entry)
 end

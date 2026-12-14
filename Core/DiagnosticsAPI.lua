@@ -138,9 +138,9 @@ function Diagnostics.CreateProfilingDescriptor(version, coverage)
     return {contractVersion = 1, productVersion = version, targets = {}, missingTargets = {},
         partial = false, coverage = coverage}
 end
-function Diagnostics.AddProfilingFunction(descriptor, owner, key, name, optional)
+function Diagnostics.AddProfilingFunction(descriptor, owner, key, name, optional, parameters, results)
     if type(owner) == "table" and type(owner[key]) == "function" then
-        table.insert(descriptor.targets, {kind = "function", owner = owner, key = key, name = name})
+        table.insert(descriptor.targets, {kind = "function", owner = owner, key = key, name = name, parameters = parameters, results = results})
         return true
     end
     if not optional then
@@ -148,9 +148,9 @@ function Diagnostics.AddProfilingFunction(descriptor, owner, key, name, optional
     end
     return false
 end
-function Diagnostics.AddProfilingScript(descriptor, frame, script, name, optional)
+function Diagnostics.AddProfilingScript(descriptor, frame, script, name, optional, parameters, results)
     if frame and type(frame.GetScript) == "function" and type(frame:GetScript(script)) == "function" then
-        table.insert(descriptor.targets, {kind = "script", frame = frame, script = script, name = name})
+        table.insert(descriptor.targets, {kind = "script", frame = frame, script = script, name = name, parameters = parameters, results = results})
         return true
     end
     if not optional then
@@ -162,10 +162,10 @@ function Booty.GetProfilingTargets()
     local descriptor = Diagnostics.CreateProfilingDescriptor(Booty.version,
         "Shared guild-directory operations and responsive UI layout. Nested callers retain inclusive time; this is selected Lua work, not total UI or addon CPU.")
     local core, ui = Booty.Core, Booty.UI and Booty.UI.ComponentsAPI
-    Diagnostics.AddProfilingFunction(descriptor, core and core.Runtime, "RefreshDirectory", "Guild directory refresh")
-    Diagnostics.AddProfilingFunction(descriptor, Booty.GuildDirectory, "Step", "Guild directory scan step")
-    Diagnostics.AddProfilingFunction(descriptor, ui, "LayoutFlow", "UI flow layout")
-    Diagnostics.AddProfilingFunction(descriptor, ui, "LayoutResponsiveCanvas", "Responsive canvas layout")
+    Diagnostics.AddProfilingFunction(descriptor, core and core.Runtime, "RefreshDirectory", "Guild directory refresh", false, 1, 0)
+    Diagnostics.AddProfilingFunction(descriptor, Booty.GuildDirectory, "Step", "Guild directory scan step", false, 1, 3)
+    Diagnostics.AddProfilingFunction(descriptor, ui, "LayoutFlow", "UI flow layout", false, 6, 1)
+    Diagnostics.AddProfilingFunction(descriptor, ui, "LayoutResponsiveCanvas", "Responsive canvas layout", false, 5, 0)
     return descriptor
 end
 

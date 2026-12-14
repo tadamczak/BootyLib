@@ -1,5 +1,223 @@
 # Changelog
 
+## 1.1.0 — 2026-12-14
+
+- Add shared Settings navigation, profile import and protected product defaults.
+- Update addon artwork, compact dialogs, table hover, resize shading and scrollbars.
+- Keep item tooltips within the screen and support Shift-click links in focused item fields.
+
+## 1.1.0-dev.39 — 2026-12-14
+
+- Seed product-provided Settings profiles while preserving personal profiles.
+- Expose the local character's current guild rank during roster refresh.
+
+## 1.1.0-dev.38 — 2026-12-14
+
+- Allow unfilled inset tables to keep the shared border.
+
+## 1.1.0-dev.37 — 2026-12-14
+
+- Enable profile Save only when the loaded settings have changed.
+- Align grouped Settings actions beneath their fields.
+
+## 1.1.0-dev.36 — 2026-12-13
+
+- Import exported settings into the current profile as unsaved changes.
+- Move Reset All Settings to Profile and shorten and align section resets.
+
+## 1.1.0-dev.35 — 2026-12-13
+
+- Keep measured scrollbar ranges authoritative after native scroll notifications.
+- Use the Settings title size on compact project dialogs.
+
+## 1.1.0-dev.34 — 2026-12-13
+
+- Restore opaque scrollbar tracks, slightly dim the shared stone texture and apply product artwork to detached Settings.
+- Avoid rewriting unchanged edge shade dimensions on resize.
+
+## 1.1.0-dev.33 — 2026-12-13
+
+- Add a full-size Dark rough texture for BootyRaider and simplify the shared artwork renderer.
+
+## 1.1.0-dev.32 — 2026-12-13
+
+- Render repeating body artwork with bounded texture coordinates and share the Settings stone backdrop with the Raid Stats menu.
+
+## 1.1.0-dev.31 — 2026-12-13
+
+- Share input borders and compact dialog headers, and show item tooltips on linked text.
+
+## 1.1.0-dev.30 — 2026-12-13
+
+- Keep Settings edge shades attached during resize and support separate title and body artwork for add-on windows.
+
+## 1.1.0-dev.29 — 2026-12-13
+
+- Use the Settings navigation tint for table hover and keep artwork fades aligned during resize.
+
+## 1.1.0-dev.28 — 2026-12-13
+
+- Allow product-owned full-panel artwork in About using the shared edge fades.
+
+## 1.1.0-dev.27 — 2026-12-13
+
+- Put the tiled stone behind the Settings menu and graphite behind the settings fields.
+- Support mirrored side fades on artwork and shared row highlighting from action controls.
+
+## 1.1.0-dev.26 — 2026-12-13
+
+- Refresh a product's selected standalone header artwork on settings changes and window open or restore.
+
+## 1.1.0-dev.25 — 2026-12-13
+
+- Brighten the Settings stone wall and soften its edge fades.
+
+## 1.1.0-dev.24 — 2026-12-12
+
+- Keep the standalone Raider title and crossed swords above the sky when the window opens or regains focus, and blend the sky gently on all four sides.
+
+## 1.1.0-dev.23 — 2026-12-12
+
+- Show the complete sky behind the standard standalone Raider title. Share the Raid artwork's fade with all four header edges.
+
+## 1.1.0-dev.22 — 2026-12-12
+
+- Fill the standalone Raider header up to the separator and shade the sky independently of the centered gold wordmark.
+
+## 1.1.0-dev.21 — 2026-12-12
+
+- Support standalone header artwork and product-owned minimum window heights.
+
+## 1.1.0-dev.20 — 2026-12-12
+
+- Share the About panel design and support views available only in standalone hosts.
+
+## 1.1.0-dev.19 — 2026-12-12
+
+- Support compact standalone Settings headers and a consistent standalone view title.
+
+## 1.1.0-dev.18 — 2026-12-12
+
+- Provide proportional artwork cropping for panels whose size follows native window anchors.
+
+## 1.1.0-dev.17 — 2026-12-11
+
+- Provide the Raid view artwork and proportional fill for content backgrounds.
+
+## 1.1.0-dev.16 — 2026-12-11
+
+- Slightly darken the Settings wall and shorten the left and right fades to black.
+
+## 1.1.0-dev.15 — 2026-12-11
+
+- Keep the stone wall behind Settings controls and dim its edges for readability.
+
+## 1.1.0-dev.14 — 2026-12-11
+
+- Fill the Settings pane with a continuous stone wall at a fixed brick scale.
+
+## 1.1.0-dev.13 — 2026-12-11
+
+- Host lazily created product configuration pages inside shared Settings while preserving product-owned controls, transactions and cleanup.
+
+## 1.1.0-dev.12 — 2026-12-11
+
+- Show the full Settings stone wall at a smaller, proportional size over the opaque background.
+
+## 1.1.0-dev.11 — 2026-12-11
+
+- Preserve the proportions of the Settings stone texture when the window is resized.
+
+## 1.1.0-dev.10 — 2026-12-11
+
+- Use the Group Finder stone wall as the opaque Settings page background.
+
+## 1.1.0-dev.9 — 2026-12-11
+
+- Make the Settings window and its embedded menus and pages opaque.
+
+## 1.1.0-dev.8 — 2026-12-11
+
+- List addon Settings alphabetically after Profile and reuse the dark Octo Shop panel texture where the client supplies it.
+- Use compact scrollbars across owned tables, editors, menus and panels. Let content use the extra width and reclaim the entire gutter when it fits.
+
+## 1.1.0-dev.7 — 2026-12-11
+
+- Make selection stronger than hover, restore the Settings header divider and let the backdrop show slightly through the selected page.
+
+## 1.1.0-dev.6 — 2026-12-11
+
+- Fit Settings navigation to its captions and open or close branches by clicking their rows.
+- Place title, Reset and search on one line. Strengthen menu highlights, darken the selected page background and slim both Settings scrollbars.
+
+## 1.1.0-dev.5 — 2026-12-10
+
+- Declare verified profiling call signatures for safe BootyProfiler timing and heap attribution; gameplay behavior is unchanged.
+
+## 1.1.0-dev.4 — 2026-12-09
+
+- Remove the unused Settings renderer after migrating every supported host; preserve existing field and profile contracts.
+
+## 1.1.0-dev.3 — 2026-12-09
+
+- Use the Settings page menu for every shared host; retain bare-root fields, drafts, profiles and resize measurement caches.
+
+## 1.1.0-dev.2 — 2026-12-09
+
+- Extend the shared Settings page menu to embedded Frame and Focus options, retaining their own views and profiles.
+- Preserve pending edits before section changes and keep narrow dropdown choices readable.
+- Distinguish identically named addon profiles and refresh disabled navigation branches.
+
+## 1.1.0-dev.1 — 2026-12-09
+
+- Add left-hand page navigation to Raider and Suite Settings with independent scrolling, compact fields and retained profile/reset scope.
+- Preserve failed drafts before page changes, filtering, minimizing or closing Settings.
+- Keep other shared windows and embedded settings compatible during migration.
+
+## 1.0.1-dev.10 — 2026-12-09
+
+- Own the existing product Resume transition, including pending host cleanup, retained host identity and settings refresh.
+
+## 1.0.1-dev.9 — 2026-12-08
+
+- Supply complete guild directory records, including last-online periods, and fresh member indexes for BootyGuild's existing officer actions.
+- Let explicit Guild refreshes share the directory capture with other products.
+
+## 1.0.1-dev.8 — 2026-12-08
+
+- Align standard window resize marks with the bottom-right corner.
+- Preserve the original hyperlink on item controls that provide it.
+
+## 1.0.1-dev.7 — 2026-12-08
+
+- Share focused item link input across addon windows.
+- Add the project pause icon and let editors reserve footer space for status messages.
+
+## 1.0.1-dev.6 — 2026-12-08
+
+- Position shared item tooltips to clear the cursor near screen edges.
+- Allow selection buttons to use the existing soft project border.
+
+## 1.0.1-dev.5 — 2026-12-08
+
+- Keep shared item hover and Shift comparison tooltips apart.
+
+## 1.0.1-dev.4 — 2026-12-07
+
+- Allow opt-in live updates for an open tooltip without resetting its anchor.
+
+## 1.0.1-dev.3 — 2026-12-06
+
+- Keep shared progress fills inside the existing border while preserving readable labels.
+
+## 1.0.1-dev.2 — 2026-12-06
+
+- Add split captions and status colors for measured progress bars.
+
+## 1.0.1-dev.1 — 2026-12-06
+
+- Declare the shared UI exports in ComponentsAPI and align Lua filenames with their roles.
+
 ## 1.0.0 — 2026-12-06
 
 - Remove the deprecated UI interface. Use BootyRaider 2.0.1 or later.

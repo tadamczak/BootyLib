@@ -2,6 +2,7 @@ local Lib = BootyLib
 local Profiles = {}
 Lib.Core.SettingsProfiles = Profiles
 local settingTypes = {checkbox=true,slider=true,color=true,choice=true,dropdown=true,multiselect=true,text=true,number=true,percentage=true}
+local comparisons = setmetatable({}, {__mode="k"})
 
 local function Name(value)
     local name=string.gsub(string.gsub(tostring(value or ""),"^%s+",""),"%s+$","")
@@ -97,6 +98,11 @@ local function Saved(profile,id,field)
     end
     return false
 end
+local function LoadValue(profile,id,field)
+    local found,value=Saved(profile,id,field)
+    if not found and field.defaultOnMissingProfile then return true,field.default end
+    return found,value
+end
 local function Valid(profile)
     return type(profile)=="table" and (profile.version==1 and type(profile.settings)=="table"
         or profile.version==2 and type(profile.providers)=="table")
@@ -112,6 +118,106 @@ local function Encode(value)
     local pieces={}
     for _,key in ipairs(Keys(value)) do table.insert(pieces,"["..Encode(key).."]="..Encode(value[key])) end
     return "{"..table.concat(pieces,",").."}"
+end
+
+Profiles.ExportLimit=65535
+
+-- Profiles use the existing export syntax as data. Accept only the literals
+-- that the exporter writes, with a bound on nested settings.
+local function DecodeProfile(text)
+    if type(text)~="string" or string.len(text)==0 or string.len(text)>Profiles.ExportLimit then
+        error("Paste a complete profile export (up to 65535 characters).",0)
+    end
+    local cursor=1
+    local function Take(pattern)
+        local _,last,value=string.find(text,"^%s*("..pattern..")",cursor)
+        if last then cursor=last+1;return value end
+    end
+    local function Invalid()
+        error("Invalid settings profile export near character "..cursor..".",0)
+    end
+    local function Require(pattern)
+        local value=Take(pattern)
+        if not value then Invalid() end
+        return value
+    end
+    local escaped={['"']='"',['\\']='\\',r="\r",n="\n",t="\t",b="\b",f="\f",v="\v",a="\a",["\n"]="\n",["\r"]="\n"}
+    local function ReadString()
+        local chunks={}
+        while cursor<=string.len(text) do
+            local start,finish,plain=string.find(text,'^([^"\\]+)',cursor)
+            if start then
+                table.insert(chunks,plain);cursor=finish+1
+            else
+                local mark=string.sub(text,cursor,cursor);cursor=cursor+1
+                if mark=='"' then return table.concat(chunks) end
+                local first,last,digits=string.find(text,"^(%d%d?%d?)",cursor)
+                if first then
+                    local code=tonumber(digits)
+                    if code>255 then Invalid() end
+                    table.insert(chunks,string.char(code));cursor=last+1
+                else
+                    local code=string.sub(text,cursor,cursor);cursor=cursor+1
+                    if not escaped[code] then Invalid() end
+                    if code=="\r" and string.sub(text,cursor,cursor)=="\n" then cursor=cursor+1 end
+                    table.insert(chunks,escaped[code])
+                end
+            end
+        end
+        Invalid()
+    end
+    local ReadValue
+    ReadValue=function(depth, legacyArray)
+        if depth>32 then Invalid() end
+        if Take('"') then return ReadString() end
+        if Take("{") then
+            local values={}
+            if Take("}") then return values end
+            repeat
+                Require("%[")
+                local key=ReadValue(depth+1)
+                if (type(key)~="number" and type(key)~="string") or values[key]~=nil then Invalid() end
+                Require("%]");Require("=");values[key]=ReadValue(depth+1)
+            until not Take(",")
+            Require("}");return values
+        end
+        if legacyArray and Take("%[") then
+            local values={}
+            for index=1,3 do
+                if index>1 then Require(",") end
+                values[index]=ReadValue(depth+1)
+            end
+            Require("%]");return values
+        end
+        if Take("true") then return true end
+        if Take("false") then return false end
+        local number=tonumber(Take("[%+%-%.%deE]+") or "")
+        if number and number==number and number-number==0 then return number end
+        Invalid()
+    end
+    local version=Require("BOOTY_SETTINGS_PROFILE_V[12]")
+    Require("name");Require("=")
+    local name=ReadValue(1)
+    if type(name)~="string" or not Name(name) then Invalid() end
+    local function AtEnd() return not string.find(text,"%S",cursor) end
+    if version=="BOOTY_SETTINGS_PROFILE_V2" then
+        Require("profile");Require("=")
+        local profile=ReadValue(1)
+        if not Valid(profile) or profile.version~=2 or not AtEnd()
+            or (profile.owner~=nil and type(profile.owner)~="string") then Invalid() end
+        for id,section in pairs(profile.providers) do
+            if type(id)~="string" or type(section)~="table" or type(section.settings)~="table"
+                or (section.keys~=nil and type(section.keys)~="table") then Invalid() end
+        end
+        return profile
+    end
+    local settings={}
+    while not AtEnd() do
+        local key=Require("[%a_][%w_]*")
+        if settings[key]~=nil then Invalid() end
+        Require("=");settings[key]=ReadValue(1,true)
+    end
+    return {version=1,settings=settings}
 end
 local function Groups(changes)
     local byId,groups={},{}
@@ -248,9 +354,12 @@ end
 function Profiles.Create(providers,options)
     options=options or {}
     local context={id=options.id or "suite",providers=providers or {}}
-    local protectedName
+    local protectedName, shippedDefault
     for _,provider in ipairs(context.providers) do
-        if provider.id==context.id then protectedName=Name(provider.protectedProfileName) end
+        if provider.id==context.id then
+            protectedName=Name(provider.protectedProfileName)
+            shippedDefault=provider.shippedDefaultProfile
+        end
     end
     function context.IsProtected(name) return protectedName~=nil and Name(name)==protectedName end
     local function Root()
@@ -267,6 +376,18 @@ function Profiles.Create(providers,options)
                 for _,field in ipairs(schema.fields or {}) do if IsSetting(field) then callback(provider,schema.db,field) end end
             end
         end
+    end
+    local function ActiveComparisons()
+        local root=Root()
+        if not comparisons[root] then comparisons[root]={} end
+        return comparisons[root]
+    end
+    local function ProviderComparison(active,providerId,source)
+        local values=active[providerId]
+        if not values or values.source~=source then
+            values={source=source,overrides={}};active[providerId]=values
+        end
+        return values.overrides
     end
     local checkedStore
     local function Store()
@@ -419,14 +540,33 @@ function Profiles.Create(providers,options)
     function context.IsDirty()
         local profile=Store()[context.GetCurrent()]
         if not Valid(profile) then return true end
+        local baselines=ActiveComparisons()
+        local active=baselines[context.id]
+        if not active or active.profile~=profile then
+            active={profile=profile};baselines[context.id]=active
+        end
         local dirty=false
         Schemas(function(provider,db,field)
             local source=profile
             local selected=context.addons and profile.addonProfiles and profile.addonProfiles[provider.id]
             if selected and context.addons[provider.id] then source=context.addons[provider.id].GetStore()[selected] or profile end
-            local found,saved=Saved(source,provider.id,field)
-            if not found then saved=nil end
-            if not Equal(saved,Read(field,db)) then dirty=true end
+            local overrides=ProviderComparison(active,provider.id,source)
+            local current=Read(field,db)
+            local override=overrides[field.key]
+            local expected
+            if override then expected=override.value
+            else
+                local found
+                found,expected=LoadValue(source,provider.id,field)
+                if not found then
+                    if field.clearOnMissing then expected=field.default
+                    else
+                        expected=Copy(current)
+                        overrides[field.key]={value=expected}
+                    end
+                end
+            end
+            if not Equal(expected,current) then dirty=true end
         end)
         if context.addons and profile.addonProfiles then
             for _,id in ipairs(context.addonOrder) do
@@ -435,11 +575,35 @@ function Profiles.Create(providers,options)
         end
         return dirty
     end
+    local function ApplyChanges(changes,compare)
+        local written=0
+        local groups=Groups(changes)
+        local ok,snapshots=pcall(DurableSnapshots,changes)
+        if not ok then return false,tostring(snapshots) end
+        local notifying,failure=false
+        ok,failure=pcall(function()
+            BeginBatches(groups)
+            for index,change in ipairs(changes) do
+                written=index;change.group.touched=true
+                WriteField(change.field,change.db,change.value)
+            end
+            notifying=true
+            Notify(changes,groups)
+        end)
+        if not ok then return Rollback(changes,written,groups,snapshots,notifying,failure) end
+        ok,failure=EndBatches(groups,true)
+        if not ok then return Rollback(changes,written,groups,snapshots,true,failure) end
+        if compare then
+            ok,failure=pcall(compare)
+            if not ok then return Rollback(changes,written,groups,snapshots,true,failure) end
+        end
+        return true
+    end
     function context.Load(name)
         name=Name(name)
         local profile=Store()[name or ""]
         if not Valid(profile) then return false,"Profile not found or unsupported." end
-        local changes,pending={},{}
+        local changes,pending,childSources={},{},{}
         local effective=profile
         local ok,failure=pcall(function()
             if context.addons and profile.addonProfiles then
@@ -453,35 +617,65 @@ function Profiles.Create(providers,options)
                         local section=child and child.providers and child.providers[id] or profile.providers and profile.providers[id]
                         assert(type(section)=="table" and type(section.settings)=="table","Missing addon profile snapshot: "..id)
                         effective.providers[id]=Copy(section)
-                        table.insert(pending,{store=childStore,id=id,name=selected,snapshot=child or {version=2,owner=id,providers={[id]=Copy(section)}}})
+                        childSources[id]=child or {version=2,owner=id,providers={[id]=Copy(section)}}
+                        table.insert(pending,{store=childStore,id=id,name=selected,snapshot=childSources[id]})
                     end
                 end
             end
             Schemas(function(provider,db,field)
-                local found,value=Saved(effective,provider.id,field)
+                local found,value=LoadValue(effective,provider.id,field)
                 if found or field.clearOnMissing then table.insert(changes,Change(provider,db,field,value)) end
             end)
         end)
         if not ok then return false,tostring(failure) end
-        local written=0
-        local groups=Groups(changes)
-        local snapshots
-        ok,snapshots=pcall(DurableSnapshots,changes)
-        if not ok then return false,tostring(snapshots) end
-        local notifying=false
-        ok,failure=pcall(function()
-            BeginBatches(groups)
-            for index,change in ipairs(changes) do written=index;change.group.touched=true;WriteField(change.field,change.db,change.value) end
-            notifying=true
-            Notify(changes,groups)
+        local active={profile=profile}
+        ok,failure=ApplyChanges(changes,function()
+            Schemas(function(provider,db,field)
+                local source=childSources[provider.id] or profile
+                local overrides=ProviderComparison(active,provider.id,source)
+                local found,value=LoadValue(source,provider.id,field)
+                local current=Read(field,db)
+                -- Older profiles leave some fields in place. Setters can also
+                -- normalize values. Compare both against the applied result.
+                if not found or not Equal(value,current) then overrides[field.key]={value=Copy(current)} end
+            end)
         end)
-        if not ok then
-            return Rollback(changes,written,groups,snapshots,notifying,failure)
-        end
-        ok,failure=EndBatches(groups,true)
-        if not ok then return Rollback(changes,written,groups,snapshots,true,failure) end
-        PublishChildren(pending);Select(name);if options.onApplied then options.onApplied() end
+        if not ok then return false,failure end
+        PublishChildren(pending);Select(name)
+        local baselines=ActiveComparisons()
+        baselines[context.id]=active
+        for id,source in pairs(childSources) do baselines[id]={profile=source,[id]=active[id]} end
+        if options.onApplied then options.onApplied() end
         return true,"Loaded profile: "..name
+    end
+    function context.Import(text)
+        local ok,profile=pcall(DecodeProfile,text)
+        if not ok then return false,profile end
+        if profile.owner and profile.owner~=context.id then
+            return false,"This export belongs to a different profile. Open its Profile page to import it."
+        end
+        local changes={}
+        local failure
+        ok,failure=pcall(function()
+            Schemas(function(provider,db,field)
+                local found,value=Saved(profile,provider.id,field)
+                if not found and not (field.clearOnMissing and profile.version==2 and profile.providers[provider.id]) then return end
+                local current=Read(field,db)
+                if field.type=="checkbox" and type(current)=="boolean" and (value==0 or value==1) then value=value==1 end
+                if value~=nil and ((current~=nil and type(value)~=type(current))
+                    or (field.type=="color" and (type(value)~="table"
+                    or type(value[1])~="number" or type(value[2])~="number" or type(value[3])~="number"))) then
+                    error("Invalid value for "..(field.label or field.key)..".",0)
+                end
+                table.insert(changes,Change(provider,db,field,value))
+            end)
+        end)
+        if not ok then return false,tostring(failure) end
+        if table.getn(changes)==0 then return false,"The export has no settings for this profile." end
+        ok,failure=ApplyChanges(changes)
+        if not ok then return false,failure end
+        if options.onApplied then options.onApplied() end
+        return true,"Imported settings into the current profile."
     end
     function context.Delete(name)
         name=Name(name);local profiles=Store()
@@ -577,9 +771,16 @@ function Profiles.Create(providers,options)
     context.GetStore=Store
     if protectedName then
         local profiles=Store()
-        -- Capture the live settings once, after SavedVariables/defaults load.
-        -- Later activations and Suite saves must never replace this baseline.
-        if not profiles[protectedName] or not profiles[protectedName].protected then
+        local baseline=profiles[protectedName]
+        if shippedDefault then
+            if not Valid(baseline) or not baseline.protected or baseline.factoryRevision~=shippedDefault.revision then
+                local snapshot={version=2,owner=context.id,providers={[context.id]={settings=Copy(shippedDefault.settings)}}}
+                if not profiles[shippedDefault.name] then profiles[shippedDefault.name]=Copy(snapshot) end
+                snapshot.protected=true;snapshot.factoryRevision=shippedDefault.revision
+                profiles[protectedName]=snapshot
+            end
+        elseif not baseline or not baseline.protected then
+            -- Providers without shipped values capture a baseline once.
             local snapshot=Capture();snapshot.protected=true;profiles[protectedName]=snapshot
         end
     end

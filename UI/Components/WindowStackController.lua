@@ -1,5 +1,5 @@
 -- One event-driven stack for every Booty product; never patch foreign frames.
-local UI = BootyLib.UI.ComponentsAPI
+local UI = BootyLib.UI.Internal
 local Stack = {windows = {}, overlays = {}, bandSize = 512}
 UI.WindowStack = Stack
 local order, context, applying = {}, nil, false
@@ -91,6 +91,11 @@ function Stack.Track(frame)
         NativeLevel(frame, Bound(record, parentLevel + frame.bootyStackLevelOffset))
     end
     return frame
+end
+function Stack.SetRelativeLevel(frame, offset)
+    Stack.Track(frame)
+    frame.bootyStackLevelOffset = math.max(0, math.min(100, offset))
+    frame:SetFrameLevel(frame:GetParent():GetFrameLevel() + frame.bootyStackLevelOffset)
 end
 local function CaptureTree(frame, root)
     if frame ~= root and frame.bootyWindowStackRecord and frame.bootyWindowStackRecord.kind == "window" then return end

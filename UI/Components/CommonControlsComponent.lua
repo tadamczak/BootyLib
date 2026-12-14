@@ -1,11 +1,15 @@
 local Booty = BootyLib
-local UI = Booty.UI.ComponentsAPI
+local UI = Booty.UI.Internal
+UI.NavigationRowAccent = {0.75, 0.61, 0.32, 0.17}
+local Public = Booty.UI.ComponentsAPI
 UI.MinimizedWindowHeight = 30
 
 function UI.CreateResizeGrip(parent, size, inset, classicSize, levelOffset)
     size = size or 18
-    inset = inset or 7
-    classicSize = classicSize or 13
+    inset = inset or 0
+    classicSize = math.min(size, classicSize or 9)
+    local artworkArea = math.min(size, 12)
+    local classicInset = math.max(0, (artworkArea - classicSize) / 2)
     local grip = UI.CreateControl(nil, parent)
     grip:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -inset, inset)
     grip:SetWidth(size); grip:SetHeight(size)
@@ -16,11 +20,13 @@ function UI.CreateResizeGrip(parent, size, inset, classicSize, levelOffset)
         if UI.IsClassicSkin() then
             grip.texture:SetTexture(UI.ClassicAsset("Icons\\resize.tga"))
             grip.texture:SetVertexColor(1, 0.78, 0.24)
-            grip.texture:SetPoint("CENTER", grip, "CENTER", 0, 0)
+            grip.texture:SetPoint("BOTTOMRIGHT", grip, "BOTTOMRIGHT", -classicInset, classicInset)
             grip.texture:SetWidth(classicSize); grip.texture:SetHeight(classicSize)
         else
             grip.texture:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-            grip.texture:SetVertexColor(1, 1, 1); grip.texture:SetAllPoints(grip)
+            grip.texture:SetVertexColor(1, 1, 1)
+            grip.texture:SetPoint("BOTTOMRIGHT", grip, "BOTTOMRIGHT", 0, 0)
+            grip.texture:SetWidth(artworkArea); grip.texture:SetHeight(artworkArea)
         end
     end
     UI.RegisterSkinCallback(ApplySkin)
@@ -69,10 +75,20 @@ local itemQualityHex = {
     [4] = "ffa335ee", [5] = "ffff8000",
 }
 
-function UI.GetItemLabel(itemId)
+function UI.GetItemLabel(itemId, displayName)
     local itemName, _, itemQuality = GetItemInfo(itemId)
+    itemName = displayName or itemName
     if not itemName then return "|cffffffff[Item " .. itemId .. "]|r" end
     return "|c" .. (itemQualityHex[tonumber(itemQuality) or 1] or "ffffffff") .. "[" .. itemName .. "]|r"
+end
+
+function UI.GetItemLinkParts(link)
+    if type(link) ~= "string" then return end
+    local _, _, color, payload, itemId, name = string.find(link, "^|c(%x%x%x%x%x%x%x%x)|H(item:(%d+)[:%d%-]*)|h%[([^|%]]+)%]|h|r$")
+    if not payload then
+        _, _, payload, itemId, name = string.find(link, "^|H(item:(%d+)[:%d%-]*)|h%[([^|%]]+)%]|h$")
+    end
+    return tonumber(itemId), payload, name, color
 end
 
 function UI.AnchorTooltip(owner)
@@ -88,42 +104,169 @@ end
 
 UI.AnchorTooltipRightOfCursor = UI.AnchorTooltip
 
-function UI.ShowItemTooltip(owner)
+local function ItemTooltipViewport()
+    if type(GetCursorPosition) ~= "function" or not GameTooltip.GetWidth or not GameTooltip.GetHeight or not UIParent.GetWidth then return end
+    local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+    if width and height and width > 0 and height > 0 then return width, height end
+end
+
+function UI.AnchorItemTooltip(owner)
+    GameTooltip:ClearAllPoints()
+    GameTooltip:SetOwner(owner or UIParent, ItemTooltipViewport() and "ANCHOR_NONE" or "ANCHOR_CURSOR")
+    GameTooltip.default = nil
+end
+
+function UI.PositionItemTooltip()
+    local width, height = ItemTooltipViewport()
+    if not width then return end
+    local x, y = GetCursorPosition()
+    local scale = UIParent:GetEffectiveScale() or 1
+    local tooltipScale = GameTooltip.GetEffectiveScale and GameTooltip:GetEffectiveScale() or scale
+    local ratio = tooltipScale / scale
+    local tipWidth, tipHeight = GameTooltip:GetWidth() * ratio, GameTooltip:GetHeight() * ratio
+    local gap, inset = 14, 4
+    x, y = x / scale, y / scale
+    -- Clamp vertically without moving the tooltip into the horizontal cursor gap.
+    local left = x + gap
+    if left + tipWidth > width - inset then left = x - gap - tipWidth end
+    left = math.max(inset, math.min(left, width - tipWidth - inset))
+    local bottom = math.max(inset, math.min(y + gap, height - tipHeight - inset))
+    GameTooltip:ClearAllPoints()
+    GameTooltip:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left / ratio, bottom / ratio)
+end
+
+function UI.ShowItemTooltip(owner, target)
     if not owner or not owner.itemId then return end
-    UI.AnchorTooltipRightOfCursor(owner); GameTooltip:SetHyperlink("item:" .. owner.itemId .. ":0:0:0"); GameTooltip:Show()
+    local itemId, payload = UI.GetItemLinkParts(owner.itemLink)
+    UI.AnchorItemTooltip(target or owner)
+    GameTooltip:SetHyperlink(itemId and itemId == tonumber(owner.itemId) and payload or "item:" .. owner.itemId .. ":0:0:0")
+    GameTooltip:Show(); UI.PositionItemTooltip()
     local texture = UI.ItemIcon(owner.itemId)
     if owner.iconRegion and texture then owner.iconRegion:SetTexture(texture) end
     if owner.label then owner.label:SetText((owner.labelPrefix or "") .. UI.GetItemLabel(owner.itemId) .. (owner.labelSuffix or "")) end
 end
 
-function UI.HandleItemClick(owner)
+local function HideOwnedItemTooltip(target)
+    if GameTooltip.IsOwned and GameTooltip:IsOwned(target) then GameTooltip:Hide() end
+end
+
+function UI.CreateItemNameTarget(row, label, onEnter, onClick)
+    local target = UI.CreateControl(nil, row)
+    target:SetPoint("LEFT", label, "LEFT", 0, 0)
+    target:SetScript("OnEnter", function()
+        onEnter(row, target)
+        target:Fit(target.reference, target.availableWidth)
+    end)
+    target:SetScript("OnLeave", function() HideOwnedItemTooltip(target) end)
+    target:SetScript("OnHide", function() HideOwnedItemTooltip(target) end)
+    if onClick then target:SetScript("OnClick", function() onClick(row, target) end) end
+    function target:Fit(reference, availableWidth)
+        if self.reference ~= reference then HideOwnedItemTooltip(self) end
+        self.reference, self.availableWidth = reference, availableWidth
+        if not reference then self:Hide(); return end
+        local width = math.ceil(label:GetStringWidth())
+        local height = math.ceil(label:GetStringHeight())
+        self:SetWidth(math.max(1, math.min(width, availableWidth or width)))
+        self:SetHeight(math.max(1, math.min(height, row:GetHeight())))
+        self:Show()
+    end
+    target:Hide()
+    return target
+end
+
+local focusedItemInput
+
+local function InsertFocusedItemLink(link)
+    local binding = focusedItemInput
+    if binding and binding.field:IsVisible() and type(link) == "string"
+        and string.find(link, "|Hitem:", 1, true) and binding.acceptsLink(link) then
+        binding.field:SetText(link)
+        return true
+    end
+end
+
+local function ReleaseItemInput(binding)
+    if focusedItemInput ~= binding then return end
+    focusedItemInput = nil
+    if ChatEdit_InsertLink == binding.chatHook then ChatEdit_InsertLink = binding.chatOriginal end
+    if ContainerFrameItemButton_OnClick == binding.bagHook then ContainerFrameItemButton_OnClick = binding.bagOriginal end
+end
+
+function UI.AttachItemLinkInput(owner, field, acceptsLink)
+    local binding
+    local focusGained = field:GetScript("OnEditFocusGained")
+    local focusLost = field:GetScript("OnEditFocusLost")
+    local hide = owner:GetScript("OnHide")
+    field:SetScript("OnEditFocusGained", function()
+        if focusGained then focusGained() end
+        if focusedItemInput then ReleaseItemInput(focusedItemInput) end
+        binding = {field=field, acceptsLink=acceptsLink, chatOriginal=ChatEdit_InsertLink,
+            bagOriginal=ContainerFrameItemButton_OnClick}
+        local current = binding
+        focusedItemInput = current
+        if type(current.chatOriginal) == "function" then
+            current.chatHook = function(link)
+                if focusedItemInput == current and InsertFocusedItemLink(link) then return true end
+                return current.chatOriginal(link)
+            end
+            ChatEdit_InsertLink = current.chatHook
+        end
+        if type(current.bagOriginal) == "function" then
+            current.bagHook = function(button, ignoreModifiers)
+                if focusedItemInput == current and button == "LeftButton" and not ignoreModifiers
+                    and IsShiftKeyDown() and not IsControlKeyDown() and this and this.GetID and this:GetParent()
+                    and InsertFocusedItemLink(GetContainerItemLink(this:GetParent():GetID(), this:GetID())) then return end
+                return current.bagOriginal(button, ignoreModifiers)
+            end
+            ContainerFrameItemButton_OnClick = current.bagHook
+        end
+    end)
+    local function Release()
+        if binding then ReleaseItemInput(binding); binding = nil end
+    end
+    field:SetScript("OnEditFocusLost", function()
+        Release()
+        if focusLost then focusLost() end
+    end)
+    owner:SetScript("OnHide", function()
+        Release()
+        if hide then hide() end
+    end)
+end
+
+function UI.HandleItemClick(owner, target)
     if not owner or not owner.itemId then return false end
-    local itemName, _, itemQuality = GetItemInfo(owner.itemId)
-    itemName = itemName or owner.itemName
-    if not itemName then
-        UI.ShowItemTooltip(owner)
-        itemName, _, itemQuality = GetItemInfo(owner.itemId)
-    end
+    local shift = type(IsShiftKeyDown) == "function" and IsShiftKeyDown()
+    local dressUp = type(IsControlKeyDown) == "function" and IsControlKeyDown() and type(DressUpItemLink) == "function"
+    if not shift and not dressUp then return false end
     local itemLink
-    if itemName then
-        local _, _, _, qualityColor = GetItemQualityColor(tonumber(itemQuality) or 1)
-        local colorCode = qualityColor or "|cffffffff"
-        if string.sub(colorCode, 1, 2) ~= "|c" then colorCode = "|cffffffff" end
-        itemLink = "\124" .. string.sub(colorCode, 2) .. "\124Hitem:" .. owner.itemId .. ":0:0:0\124h[" .. itemName .. "]\124h\124r"
+    local linkId = UI.GetItemLinkParts(owner.itemLink)
+    if linkId and linkId == tonumber(owner.itemId) then
+        itemLink = owner.itemLink
+    else
+        local itemName, _, itemQuality = GetItemInfo(owner.itemId)
+        itemName = itemName or owner.itemName
+        if not itemName then
+            UI.ShowItemTooltip(owner, target)
+            itemName, _, itemQuality = GetItemInfo(owner.itemId)
+        end
+        if itemName then
+            local _, _, _, qualityColor = GetItemQualityColor(tonumber(itemQuality) or 1)
+            local colorCode = qualityColor or "|cffffffff"
+            if string.sub(colorCode, 1, 2) ~= "|c" then colorCode = "|cffffffff" end
+            itemLink = "\124" .. string.sub(colorCode, 2) .. "\124Hitem:" .. owner.itemId .. ":0:0:0\124h[" .. itemName .. "]\124h\124r"
+        end
     end
-    if type(IsShiftKeyDown) == "function" and IsShiftKeyDown() then
+    if shift then
         if not itemLink then return true end
+        if InsertFocusedItemLink(itemLink) then return true end
         if WIM_EditBoxInFocus then WIM_EditBoxInFocus:Insert(itemLink)
         elseif MessageBox and MessageBox.isInputFocused and MessageBox.whisperInput then MessageBox.whisperInput:Insert(itemLink)
         elseif ChatFrameEditBox and ChatFrameEditBox.Insert then ChatFrameEditBox:Insert(itemLink)
         elseif type(ChatEdit_InsertLink) == "function" then ChatEdit_InsertLink(itemLink) end
         return true
     end
-    if type(IsControlKeyDown) == "function" and IsControlKeyDown() and type(DressUpItemLink) == "function" then
-        if not itemLink then return true end
-        DressUpItemLink(itemLink); return true
-    end
-    UI.ShowItemTooltip(owner)
+    if itemLink then DressUpItemLink(itemLink) end
     return true
 end
 
@@ -241,11 +384,11 @@ function UI.CreateDropdownPanel(parent, toggle, width, height, levelOffset)
     panel.dismiss = dismiss
     panel.options = {}
     panel:SetScript("OnShow", function()
-        if UI.openDropdownPanel and UI.openDropdownPanel ~= panel then UI.openDropdownPanel:Hide() end
-        UI.openDropdownPanel = panel
+        if Public.openDropdownPanel and Public.openDropdownPanel ~= panel then Public.openDropdownPanel:Hide() end
+        Public.openDropdownPanel = panel
         UI.RefreshDropdownLayers(panel, toggle); dismiss:Show()
     end)
-    panel:SetScript("OnHide", function() dismiss:Hide(); if UI.openDropdownPanel == panel then UI.openDropdownPanel = nil end end)
+    panel:SetScript("OnHide", function() dismiss:Hide(); if Public.openDropdownPanel == panel then Public.openDropdownPanel = nil end end)
     UI.StyleProjectPopup(panel)
     panel:Hide()
     if UI.WindowStack then
@@ -271,12 +414,13 @@ end
 
 function UI.AttachSubtleRowHover(row, alpha)
     if not row.bootySubtleHover then
+        local tint = UI.NavigationRowAccent
         row.bootySubtleHover = UI.CreateTexture(row, nil, "ARTWORK")
-        row.bootySubtleHover:SetAllPoints(row); row.bootySubtleHover:SetTexture(1,1,1,1); row.bootySubtleHover:Hide()
+        row.bootySubtleHover:SetAllPoints(row); row.bootySubtleHover:SetTexture(tint[1],tint[2],tint[3],1); row.bootySubtleHover:Hide()
         row:SetScript("OnEnter", function() this.bootySubtleHover:Show() end)
         row:SetScript("OnLeave", function() this.bootySubtleHover:Hide() end)
     end
-    row.bootySubtleHover:SetAlpha(alpha or 0.07)
+    row.bootySubtleHover:SetAlpha(alpha or UI.NavigationRowAccent[4])
     return row.bootySubtleHover
 end
 
@@ -288,13 +432,17 @@ function UI.CreateSearchBox(parent, name, width)
     return box
 end
 
+function UI.SetInputBorder(frame)
+    frame:SetBackdropBorderColor(0.48, 0.34, 0.10, 1)
+end
+
 function UI.CreateFramedEditBox(parent, name, width)
     local box = CreateFrame("EditBox", name, parent)
     box:SetWidth(width or 92); box:SetHeight(24); box:SetAutoFocus(false); box:SetFontObject(GameFontHighlightSmall)
     UI.ApplyTextSizeDelta(box, parent)
     box:SetTextInsets(7, 7, 2, 2)
     box:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 8, edgeSize = 10, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-    box:SetBackdropColor(0.018, 0.018, 0.016, 1); box:SetBackdropBorderColor(0.48, 0.34, 0.10, 1)
+    box:SetBackdropColor(0.018, 0.018, 0.016, 1); UI.SetInputBorder(box)
     box:SetScript("OnEscapePressed", function() this:ClearFocus() end); box:SetScript("OnEnterPressed", function() this:ClearFocus() end)
     return box
 end
@@ -471,17 +619,41 @@ function UI.CreateConfirmation(name, options)
     return frame
 end
 
-function UI.AttachTooltip(frame, title, description, highlight)
+local function ShowTooltipText(title, description)
+    GameTooltip:AddLine(type(title) == "function" and title() or title, 1, 0.82, 0)
+    GameTooltip:AddLine(type(description) == "function" and description() or description, 1, 1, 1, 1)
+    GameTooltip:Show()
+end
+
+local function OwnsTooltip(frame)
+    return GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(frame)
+end
+
+function UI.AttachTooltip(frame, title, description, highlight, live)
     local onEnter, onLeave = frame:GetScript("OnEnter"), frame:GetScript("OnLeave")
     frame:SetScript("OnEnter", function()
         if onEnter then onEnter() end
         if highlight then this:LockHighlight() end
         UI.AnchorTooltipRightOfCursor(this)
-        GameTooltip:AddLine(type(title) == "function" and title() or title, 1, 0.82, 0)
-        GameTooltip:AddLine(type(description) == "function" and description() or description, 1, 1, 1, 1)
-        GameTooltip:Show()
+        ShowTooltipText(title, description)
     end)
-    frame:SetScript("OnLeave", function() if onLeave then onLeave() end; if highlight then this:UnlockHighlight() end; GameTooltip:Hide() end)
+    frame:SetScript("OnLeave", function()
+        if onLeave then onLeave() end
+        if highlight then this:UnlockHighlight() end
+        if not live or OwnsTooltip(this) then GameTooltip:Hide() end
+    end)
+    if live then
+        local onHide = frame:GetScript("OnHide")
+        frame:SetScript("OnHide", function()
+            if onHide then onHide() end
+            if OwnsTooltip(this) then GameTooltip:Hide() end
+        end)
+        frame.RefreshTooltip = function(self)
+            if not self:IsVisible() or not OwnsTooltip(self) or not GameTooltip:IsVisible() then return end
+            GameTooltip:ClearLines()
+            ShowTooltipText(title, description)
+        end
+    end
     return frame
 end
 
@@ -510,7 +682,7 @@ function UI.CreateItemListDialog(name,options)
     frame.title = UI.CreateHeading(frame, "", 2, "orange", "list"); frame.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -16); frame.title:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -42, -16); frame.title:SetJustifyH("LEFT")
     frame.close = UI.CreateWindowButton(frame, nil, "close"); frame.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -12, -10)
     frame.ok = UI.CreateButton(frame, nil, "OK", 74, 22); frame.ok:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 14)
-    frame.scroll = CreateFrame("ScrollFrame", name .. "Scroll", frame, "FauxScrollFrameTemplate")
+    frame.scroll = UI.CreateScrollFrame(name .. "Scroll", frame, "FauxScrollFrameTemplate")
     frame.scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -44); frame.scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -30, 48)
     frame.scroll.ownerDialog = frame
     UI.RegisterSkinnedScrollBar(getglobal(name.."ScrollScrollBar"))
@@ -523,21 +695,24 @@ function UI.CreateItemListDialog(name,options)
         row.iconRegion = row:CreateTexture(nil, "ARTWORK"); row.iconRegion:SetPoint("LEFT", row, "LEFT", 1, 0); row.iconRegion:SetWidth(20); row.iconRegion:SetHeight(20)
         row.label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); row.label:SetPoint("LEFT", row.iconRegion, "RIGHT", 7, 0); row.label:SetPoint("RIGHT", row, "RIGHT", -2, 0); row.label:SetJustifyH("LEFT")
         local highlight = row:CreateTexture(nil, "HIGHLIGHT"); highlight:SetAllPoints(row); highlight:SetTexture(1, 0.72, 0.12, 0.14)
-        row:SetScript("OnEnter", function()
-            UI.ShowItemTooltip(this)
-            if this.contextHint and GameTooltip then
-                if not this.itemId then GameTooltip:SetOwner(this,"ANCHOR_RIGHT");GameTooltip:SetText(this.itemName or "Item") end
-                GameTooltip:AddLine(this.contextHint,1,0.82,0.28,true);GameTooltip:Show()
+        row.bootyRowHighlight=highlight
+        row.itemNameTarget = UI.CreateItemNameTarget(row, row.label, function(source, target)
+            UI.ShowItemTooltip(source, target)
+            if source.contextHint and GameTooltip then
+                if not source.itemId then GameTooltip:SetOwner(target,"ANCHOR_RIGHT");GameTooltip:SetText(source.itemName or "Item") end
+                GameTooltip:AddLine(source.contextHint,1,0.82,0.28,true);GameTooltip:Show()
+                if source.itemId then UI.PositionItemTooltip() end
             end
-        end); row:SetScript("OnLeave", function() GameTooltip:Hide() end); row:SetScript("OnClick", function() UI.HandleItemClick(this) end)
+        end, UI.HandleItemClick)
         row:Hide(); frame.rows[index] = row
     end
     UI.Window.StyleProjectDialog(frame)
     frame.title:SetPoint("RIGHT",frame.close,"LEFT",-8,0)
-    UI.StyleActionButton(frame.ok);frame.ok:ClearAllPoints();frame.ok:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-24,8)
+    UI.StyleActionButton(frame.ok);frame.ok:ClearAllPoints();frame.ok:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-8,8)
     frame.Refresh = function(self)
         if self.refreshing then return end
         self.refreshing=true
+        local rowHover = not options.suppressRowHover or not options.suppressRowHover(self.sizeKey)
         local offset,visible,width=UI.Table.LayoutViewport(self.scroll,self,8,36,self:GetWidth()-16,self:GetHeight()-78,table.getn(self.items),24,table.getn(self.rows))
         local secondWidth=self.showContext2 and math.min(self.context2Width,math.max(1,width-100)) or 0
         local contextWidth=self.showContext and math.max(1,math.min(self.contextWidth,width-secondWidth-100-(self.showContext2 and 8 or 0))) or 0
@@ -547,6 +722,7 @@ function UI.CreateItemListDialog(name,options)
             if item and rowIndex <= visible then
                 row:ClearAllPoints();row:SetPoint("TOPLEFT",self,"TOPLEFT",8,-36-(rowIndex-1)*24);row:SetWidth(width)
                 UI.ApplyRowBackground(row,offset+rowIndex,false)
+                row.bootyRowHighlight:SetAlpha(rowHover and 1 or 0)
                 local x=1
                 row.context:ClearAllPoints();row.context:SetPoint("LEFT",row,"LEFT",x,0);row.context:SetWidth(contextWidth);row.context:SetHeight(22);row.context:SetJustifyV("MIDDLE")
                 if self.showContext then row.context:Show();x=x+contextWidth+8 else row.context:Hide() end
@@ -565,8 +741,9 @@ function UI.CreateItemListDialog(name,options)
                     local texture = UI.ItemIcon(item.itemId)
                     if texture then row.iconRegion:SetTexture(texture) else row.iconRegion:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark") end
                 end
+                row.itemNameTarget:Fit((row.itemId or row.contextHint) and item, width-x-29)
                 row:Show()
-            else row.itemId = nil; row.iconRegion:Hide(); row:Hide() end
+            else row.itemNameTarget:Fit(nil); row.itemId = nil; row.iconRegion:Hide(); row:Hide() end
         end
         self.refreshing=false
     end
@@ -577,7 +754,7 @@ function UI.CreateItemListDialog(name,options)
     end
     frame:SetScript("OnSizeChanged", function() if this:IsShown() and not this.restoringSize then this:Refresh();this:SaveSize() end end)
     frame:SetScript("OnHide",function() frame:SaveSize() end)
-    frame.grip = UI.CreateControl(nil, frame); frame.grip:SetWidth(12); frame.grip:SetHeight(12); frame.grip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    frame.grip = UI.CreateResizeGrip(frame, 12)
 
     frame.grip:SetScript("OnMouseDown", function() frame:StartSizing("BOTTOMRIGHT") end); frame.grip:SetScript("OnMouseUp", function() frame:StopMovingOrSizing(); frame:Refresh();frame:SaveSize() end)
     frame.close:SetScript("OnClick", function() frame:Hide() end); frame.ok:SetScript("OnClick", function() frame:Hide() end)
@@ -631,6 +808,7 @@ function UI.ShowOpaquePopup(dialogKey, textArg1, textArg2)
                 local callback=frame.onNo;frame:Hide();if callback then callback() end
             end)
             definition.bootyProjectFrame = frame
+            if definition.bootyProjectDecorate then definition.bootyProjectDecorate(frame) end
             if definition.hideOnEscape then UI.RegisterEscapeDialog(frame) end
         end
         local message = definition.text
@@ -664,9 +842,9 @@ function UI.CreateTextEditor(name, titleText, maxLetters, onSave)
     UI.RegisterDialogSurface(frame, "panel")
     frame:SetScript("OnDragStart", function() this:StartMoving() end); frame:SetScript("OnDragStop", function() this:StopMovingOrSizing() end)
     frame.title = UI.CreateHeading(frame, "", 2, "orange", "import"); frame.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -14); frame.title:SetText(titleText)
-    frame.scroll = CreateFrame("ScrollFrame", name .. "Scroll", frame, "UIPanelScrollFrameTemplate")
-    frame.scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -42); frame.scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -32, 52)
+    frame.scroll = UI.CreateScrollFrame(name .. "Scroll", frame, "UIPanelScrollFrameTemplate")
     frame.scrollBar = getglobal(name .. "ScrollScrollBar")
+    UI.RegisterSkinnedScrollBar(frame.scrollBar)
     frame.scroll:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 8, edgeSize = 8, insets = { left = 2, right = 2, top = 2, bottom = 2 } }); frame.scroll:SetBackdropColor(0.02, 0.02, 0.02, 0.96)
     frame.edit = CreateFrame("EditBox", nil, frame.scroll)
     frame.edit:SetWidth(390); frame.edit:SetHeight(150); frame.scroll:SetScrollChild(frame.edit)
@@ -677,18 +855,36 @@ function UI.CreateTextEditor(name, titleText, maxLetters, onSave)
     frame.counter = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"); frame.counter:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 18, 28)
     frame.save = UI.CreateButton(frame, nil, "Save", 72, 20); frame.save:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -92, 18)
     frame.cancel = UI.CreateButton(frame, nil, "Cancel", 72, 20); frame.cancel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -14, 18)
-    local function UpdateEditorGeometry()
+    local function MeasureEditor(width)
+        local textWidth = math.max(1, width - 12)
+        frame.measure:SetText(frame.edit:GetText() or "")
+        return UI.MeasureTextHeight(frame.measure, textWidth) + 14
+    end
+    function frame:LayoutEditor()
         -- Resolve the existing anchored rectangle from its owner; child bounds
         -- may still reflect the previous size during first-open/text callbacks.
-        local viewportWidth = math.max(40, frame:GetWidth() - 16 - 32 - 4)
-        local viewportHeight = math.max(1, frame:GetHeight() - (frame.bootyEditorTopInset or 42) - 52)
-        frame.edit:SetWidth(viewportWidth)
-        frame.measure:SetWidth(math.max(20, viewportWidth - 12)); frame.measure:SetText(frame.edit:GetText() or "")
-        local textHeight = UI.MeasureTextHeight(frame.measure, math.max(20, viewportWidth - 12))
-        frame.edit:SetHeight(math.max(viewportHeight, textHeight + 14))
+        local owner, x, y, fullWidth, height
+        if self.ResolveEditorBounds then
+            owner, x, y, fullWidth, height = self:ResolveEditorBounds()
+        else
+            local top = self.bootyEditorTopInset or 42
+            local bottom = self.bootyEditorBottomInset or 52
+            owner, x, y = self, 16, -top
+            fullWidth, height = self:GetWidth() - 32, self:GetHeight() - top - bottom
+        end
+        height = math.max(1, height)
+        local width, textHeight, _, maximum = UI.ResolveScrollLayout(math.max(1, fullWidth), height, UI.ScrollGutter, MeasureEditor)
+        self.scroll:ClearAllPoints()
+        self.scroll:SetPoint("TOPLEFT", owner, "TOPLEFT", x, y)
+        self.scroll:SetWidth(width)
+        self.scroll:SetHeight(height)
+        self.edit:SetWidth(width)
+        self.edit:SetHeight(math.max(height, textHeight))
+        UI.LayoutScrollBar(self.scrollBar, owner, x + width + 3, y - 12, height - 24)
+        UI.ApplyScrollRange(self.scroll, self.scrollBar, maximum)
     end
-    frame.edit:SetScript("OnTextChanged", function() frame.counter:SetText(string.len(this:GetText() or "") .. " / " .. (maxLetters or 500)); UpdateEditorGeometry() end)
-    frame.scroll:SetScript("OnSizeChanged", UpdateEditorGeometry)
+    frame.edit:SetScript("OnTextChanged", function() frame.counter:SetText(string.len(this:GetText() or "") .. " / " .. (maxLetters or 500)); frame:LayoutEditor() end)
+    frame:SetScript("OnSizeChanged", function() frame:LayoutEditor() end)
     frame.save:SetScript("OnClick", function()
         local shouldClose = true
         if onSave and onSave(frame.edit:GetText() or "") == false then shouldClose = false end
@@ -701,7 +897,7 @@ function UI.CreateTextEditor(name, titleText, maxLetters, onSave)
     end
     frame.Open = function(self, value)
         self.edit:SetText(value or ""); self.counter:SetTextColor(0.6, 0.6, 0.6)
-        self.counter:SetText(string.len(value or "") .. " / " .. (maxLetters or 500)); UpdateEditorGeometry(); self.scroll:SetVerticalScroll(0); self:Show(); self.edit:SetFocus()
+        self.counter:SetText(string.len(value or "") .. " / " .. (maxLetters or 500)); self.scroll:SetVerticalScroll(0); self:LayoutEditor(); self:Show(); self.edit:SetFocus()
     end
     frame.BringToFront = function(self, level)
         if UI.WindowStack then
@@ -745,13 +941,16 @@ function UI.CreateReadOnlyDialog(name, titleText, width, height, backgroundColor
     frame.ok = UI.CreateButton(frame, nil, "OK", 74, 22)
     frame.ok:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 18)
 
-    frame.scroll = CreateFrame("ScrollFrame", name .. "Scroll", frame, "UIPanelScrollFrameTemplate")
-    frame.scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -42); frame.scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -32, 52)
+    frame.scroll = UI.CreateScrollFrame(name .. "Scroll", frame, "UIPanelScrollFrameTemplate")
     frame.scrollBar = getglobal(name .. "ScrollScrollBar")
-    frame.canvas = CreateFrame("Frame", nil, frame.scroll); frame.canvas:SetWidth((width or 520) - 64); frame.canvas:SetHeight(1)
+    UI.RegisterSkinnedScrollBar(frame.scrollBar)
+    frame.canvas = CreateFrame("Frame", nil, frame.scroll); frame.canvas:SetHeight(1)
     frame.scroll:SetScrollChild(frame.canvas)
     frame.text = frame.canvas:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    frame.text:SetPoint("TOPLEFT", frame.canvas, "TOPLEFT", 4, -4); frame.text:SetWidth((width or 520) - 72); frame.text:SetJustifyH("LEFT"); frame.text:SetJustifyV("TOP")
+    frame.text:SetPoint("TOPLEFT", frame.canvas, "TOPLEFT", 4, -4); frame.text:SetJustifyH("LEFT"); frame.text:SetJustifyV("TOP")
+    local function MeasureDetails(available)
+        return UI.MeasureTextHeight(frame.text, math.max(1, available - 8)) + 12
+    end
 
     local function CloseDialog() frame:Hide() end
     frame.dismiss = dismiss
@@ -760,10 +959,18 @@ function UI.CreateReadOnlyDialog(name, titleText, width, height, backgroundColor
     frame:SetScript("OnHide", function() dismiss:Hide() end)
     frame.Open = function(self, value)
         self.text:SetText(value or "")
-        local contentHeight = UI.MeasureTextHeight(self.text, (width or 520) - 72) + 12
-        self.canvas:SetHeight(math.max(self.scroll:GetHeight(), contentHeight))
-        if self.scrollBar then if contentHeight > self.scroll:GetHeight() then self.scrollBar:Show() else self.scrollBar:Hide() end end
+        local viewportHeight = math.max(1, self:GetHeight() - 94)
+        local contentWidth, contentHeight, _, maximum = UI.ResolveScrollLayout(math.max(1, self:GetWidth() - 32), viewportHeight, UI.ScrollGutter, MeasureDetails)
+        self.scroll:ClearAllPoints()
+        self.scroll:SetPoint("TOPLEFT", self, "TOPLEFT", 16, -42)
+        self.scroll:SetWidth(contentWidth)
+        self.scroll:SetHeight(viewportHeight)
+        self.canvas:SetWidth(contentWidth)
+        self.canvas:SetHeight(math.max(viewportHeight, contentHeight))
+        self.text:SetWidth(math.max(1, contentWidth - 8))
+        UI.LayoutScrollBar(self.scrollBar, self, 16 + contentWidth + 3, -54, viewportHeight - 24)
         self.scroll:SetVerticalScroll(0)
+        UI.ApplyScrollRange(self.scroll, self.scrollBar, maximum)
         self:Show()
     end
     frame:Hide()
@@ -771,10 +978,10 @@ function UI.CreateReadOnlyDialog(name, titleText, width, height, backgroundColor
     return frame
 end
 
-function UI.AttachLabelTooltip(parent, label, title, description)
+function UI.AttachLabelTooltip(parent, label, title, description, options)
     local hit = UI.CreateControl(nil, parent)
     hit:SetAllPoints(label)
-    UI.AttachTooltip(hit, title, description)
+    UI.AttachTooltip(hit, title, description, nil, options and options.live)
     return hit
 end
 
@@ -993,16 +1200,121 @@ function UI.SetActionButtonIcon(button,key,trailing)
     end
 end
 
-function UI.CreateAspectImage(parent,path,aspect,alpha,uvBottom)
-    local image=UI.CreateTexture(parent,nil,"BACKGROUND")
+function UI.CreateAspectImage(parent,path,aspect,alpha,uvBottom,layer)
+    local image=UI.CreateTexture(parent,nil,layer or "BACKGROUND")
     image:SetTexture(path);image:SetTexCoord(0,1,0,uvBottom or 1);image:SetAlpha(alpha or 1)
     image.bootyImageAspect=aspect
     return image
 end
 
-function UI.LayoutAspectImage(image,parent,width,height)
+function UI.CreateArtworkFade(parent, artwork, edges, layer)
+    local function Shade(axis, first, second, startAlpha, endAlpha)
+        local texture = UI.CreateTexture(parent, nil, layer or "BORDER")
+        texture:SetTexture("Interface\\Buttons\\WHITE8X8")
+        texture:SetGradientAlpha(axis, 0, 0, 0, startAlpha, 0, 0, 0, endAlpha)
+        texture:SetPoint(first, artwork, first, 0, 0)
+        texture:SetPoint(second, artwork, second, 0, 0)
+        texture:Hide()
+        return texture
+    end
+
+    local sidesOnly = edges == "sides"
+    local graphite = sidesOnly or edges == "graphite"
+    local battlefield = edges == "battlefield"
+    local compact = edges == "compact"
+    local allEdges = edges and not sidesOnly
+    local edgeOpacity = graphite and 0.2 or (allEdges and 0.4 or 1)
+    local top, bottom, left, right
+    if not sidesOnly then top = Shade("VERTICAL", "TOPLEFT", "TOPRIGHT", 0, battlefield and 1 or edgeOpacity) end
+    if allEdges then bottom = Shade("VERTICAL", "BOTTOMLEFT", "BOTTOMRIGHT", edgeOpacity, 0) end
+    if allEdges or sidesOnly then
+        left = Shade("HORIZONTAL", "TOPLEFT", "BOTTOMLEFT", edgeOpacity, 0)
+        right = Shade("HORIZONTAL", "TOPRIGHT", "BOTTOMRIGHT", 0, edgeOpacity)
+    end
+
+    local visible = false
+    local lastTopDepth, lastBottomDepth, lastSideDepth
+    return function(width, height)
+        local show = width > 0 and height > 0
+        if show ~= visible then
+            visible = show
+            local method = show and "Show" or "Hide"
+            if top then top[method](top) end
+            if bottom then bottom[method](bottom) end
+            if left then left[method](left); right[method](right) end
+        end
+        local verticalDepth = compact and math.min(5, height / 4) or math.min(36, height / 2)
+        local topDepth = (battlefield or not allEdges) and math.min(240, height / 2) or verticalDepth
+        if top and topDepth ~= lastTopDepth then top:SetHeight(topDepth); lastTopDepth = topDepth end
+        if bottom and verticalDepth ~= lastBottomDepth then bottom:SetHeight(verticalDepth); lastBottomDepth = verticalDepth end
+        if left then
+            local horizontalDepth = compact and math.min(48, width / 8)
+                or graphite and math.min(64, width / 12) or math.min(360, width / 2)
+            if horizontalDepth ~= lastSideDepth then
+                left:SetWidth(horizontalDepth); right:SetWidth(horizontalDepth); lastSideDepth = horizontalDepth
+            end
+        end
+    end
+end
+
+-- The bounds own the crop, while the parent owns the draw layer behind its contents.
+function UI.CreateBoundArtwork(parent, bounds, compact, resolve, layer)
+    local artwork = UI.CreateTexture(parent, nil, layer or "BACKGROUND")
+    artwork:SetAllPoints(bounds)
+    artwork:Hide()
+    local fades, layoutFade = {}
+    local current, lastWidth, lastHeight
+    local function Layout()
+        if not current or not bounds:IsVisible() then return end
+        local width, height = UI.GetFrameSpan(bounds)
+        if not width or not height or width <= 0 or height <= 0 then
+            artwork:Hide()
+            if layoutFade then layoutFade(0, 0) end
+            lastWidth, lastHeight = nil, nil
+            return
+        end
+        if width == lastWidth and height == lastHeight then return end
+        if current.cover then
+            UI.SetAspectCoverTexCoord(artwork, width, height, current.uvLeft or 0, current.uvRight or 1, 0, current.uvBottom or 1)
+        end
+        artwork:Show()
+        if layoutFade then layoutFade(width, height) end
+        lastWidth, lastHeight = width, height
+    end
+    local function SetStyle(style)
+        if style ~= current then
+            if layoutFade then layoutFade(0, 0) end
+            current, layoutFade = style, nil
+            lastWidth, lastHeight = nil, nil
+            if not style then artwork:Hide(); return end
+            if style.color then
+                UI.SetTextureFill(artwork, unpack(style.color))
+                artwork:SetTexCoord(0, 1, 0, 1)
+            else
+                UI.SetTextureSource(artwork, style.path, style.uvLeft or 0, style.uvRight or 1, 0, style.uvBottom or 1)
+            end
+            local tint = style.tint or 1
+            artwork:SetVertexColor(tint, tint, tint, 1)
+            artwork.bootyImageAspect = style.aspect
+            local edges = style.fade
+            if edges then
+                if compact then edges = "compact" end
+                fades[edges] = fades[edges] or UI.CreateArtworkFade(parent, artwork, edges, layer == "BORDER" and "ARTWORK" or nil)
+                layoutFade = fades[edges]
+            end
+        end
+        Layout()
+    end
+    bounds:SetScript("OnSizeChanged", Layout)
+    bounds:SetScript("OnShow", function()
+        if resolve then SetStyle(resolve(parent)) else Layout() end
+    end)
+    return SetStyle, artwork
+end
+
+function UI.LayoutAspectImage(image,parent,width,height,relativePoint,x,y)
     local resolvedWidth=math.min(math.max(1,width),math.max(1,height)*image.bootyImageAspect)
-    image:ClearAllPoints();image:SetPoint("CENTER",parent,"CENTER",0,0)
+    image:ClearAllPoints();image:SetPoint("CENTER",parent,relativePoint or "CENTER",x or 0,y or 0)
     image:SetWidth(resolvedWidth);image:SetHeight(resolvedWidth/image.bootyImageAspect)
 end
 
@@ -1010,14 +1322,23 @@ function UI.CreatePerformanceBackground(parent,alpha)
     return UI.CreateAspectImage(parent,"Interface\\AddOns\\BootyLib\\Textures\\PerformanceBackground",1024/572,alpha or 0.28,0.55859375)
 end
 
-function UI.LayoutPerformanceBackground(image,parent,width,height)
-    width,height=math.max(1,width),math.max(1,height)
+function UI.SetAspectCoverTexCoord(image,width,height,left,right,top,bottom)
     local aspect=image.bootyImageAspect
     local shownWidth,shownHeight=math.min(1,width/(height*aspect)),math.min(1,height*aspect/width)
-    local bottom=0.55859375
+    local spanU,spanV=right-left,bottom-top
+    image:SetTexCoord(left+(1-shownWidth)*spanU/2,left+(1+shownWidth)*spanU/2,
+        top+(1-shownHeight)*spanV/2,top+(1+shownHeight)*spanV/2)
+end
+
+function UI.LayoutCoverImage(image,parent,width,height,uvBottom)
+    width,height=math.max(1,width),math.max(1,height)
     image:ClearAllPoints();image:SetPoint("CENTER",parent,"CENTER",0,0)
     image:SetWidth(width);image:SetHeight(height)
-    image:SetTexCoord((1-shownWidth)/2,(1+shownWidth)/2,(1-shownHeight)*bottom/2,(1+shownHeight)*bottom/2)
+    UI.SetAspectCoverTexCoord(image,width,height,0,1,0,uvBottom or 1)
+end
+
+function UI.LayoutPerformanceBackground(image,parent,width,height)
+    UI.LayoutCoverImage(image,parent,width,height,0.55859375)
 end
 
 function UI.ApplyGoldRadialHighlight(texture)
@@ -1048,13 +1369,35 @@ function UI.GetFrameSpan(frame)
     return left and right and right - left or frame:GetWidth(), bottom and top and top - bottom or frame:GetHeight()
 end
 
-function UI.ApplyScrollRange(viewport, slider, maximum)
-    local value = math.max(0, math.min(maximum, viewport:GetVerticalScroll()))
-    viewport:SetVerticalScroll(value)
+local function ApplyMeasuredScrollRange(viewport, slider, maximum)
+    local offset = viewport:GetVerticalScroll()
+    local value = math.max(0, math.min(maximum, offset))
+    if offset ~= value then viewport:SetVerticalScroll(value) end
     if slider then
-        slider:SetMinMaxValues(0, maximum); slider:SetValue(value)
+        slider:SetMinMaxValues(0, maximum)
+        if slider:GetValue() ~= value then slider:SetValue(value) end
         UI.SetScrollBarVisible(slider, maximum > 0.5)
     end
+end
+
+local function OnMeasuredScrollRangeChanged()
+    if not this:IsVisible() then
+        UI.SetScrollBarVisible(this.bootyMeasuredScrollBar, false)
+        return
+    end
+    ApplyMeasuredScrollRange(this, this.bootyMeasuredScrollBar, this.bootyMeasuredScrollMaximum)
+end
+
+function UI.ApplyScrollRange(viewport, slider, maximum)
+    if viewport.bootyNativePanelScroll and slider then
+        viewport.bootyMeasuredScrollBar, viewport.bootyMeasuredScrollMaximum = slider, maximum
+        -- Native notifications can arrive after layout. The template's
+        -- child bounds must not override a measured page or table range.
+        if viewport:GetScript("OnScrollRangeChanged") == viewport.bootyNativeScrollRangeChanged then
+            viewport:SetScript("OnScrollRangeChanged", OnMeasuredScrollRangeChanged)
+        end
+    end
+    ApplyMeasuredScrollRange(viewport, slider, maximum)
 end
 
 -- Only visible, unacknowledged controls run this animation; no data refreshes.
@@ -1186,9 +1529,10 @@ function UI.MakeTextAreaScrollable(field, parent)
     textAreaSerial = textAreaSerial + 1
     local area = UI.CreateContainer(nil, parent)
     area:SetBackdrop(field:GetBackdrop()); area:SetBackdropColor(0.018, 0.018, 0.016, 1)
-    area:SetBackdropBorderColor(0.48, 0.34, 0.10, 1)
-    local scroll = CreateFrame("ScrollFrame", "BootyScrollTextArea" .. textAreaSerial, area, "UIPanelScrollFrameTemplate")
+    UI.SetInputBorder(area)
+    local scroll = UI.CreateScrollFrame("BootyScrollTextArea" .. textAreaSerial, area, "UIPanelScrollFrameTemplate")
     local bar = getglobal(scroll:GetName() .. "ScrollBar")
+    UI.RegisterSkinnedScrollBar(bar)
     field:SetBackdrop(nil); field:SetParent(scroll); field:ClearAllPoints(); scroll:SetScrollChild(field)
     field:SetTextInsets(2, 2, 2, 2)
     local measure = area:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
@@ -1200,14 +1544,11 @@ function UI.MakeTextAreaScrollable(field, parent)
     end
     local function Layout()
         local height = math.max(1, area:GetHeight() - 12)
-        local width, contentHeight, overflow, maximum = UI.ResolveScrollLayout(math.max(1, area:GetWidth() - 12), height, 20, Measure)
+        local width, contentHeight, _, maximum = UI.ResolveScrollLayout(math.max(1, area:GetWidth() - 12), height, UI.ScrollGutter, Measure)
         scroll:ClearAllPoints(); scroll:SetPoint("TOPLEFT", area, "TOPLEFT", 6, -6)
         scroll:SetWidth(width); scroll:SetHeight(height)
         field:SetWidth(width); field:SetHeight(math.max(height, contentHeight))
-        if bar then
-            bar:ClearAllPoints(); bar:SetPoint("TOPRIGHT", area, "TOPRIGHT", -6, -22)
-            bar:SetPoint("BOTTOMRIGHT", area, "BOTTOMRIGHT", -6, 22)
-        end
+        UI.LayoutScrollBar(bar, area, 6 + width + 3, -18, height - 24)
         UI.ApplyScrollRange(scroll, bar, maximum)
     end
     local changed = field:GetScript("OnTextChanged")
@@ -1240,8 +1581,9 @@ function UI.LayoutFlow(parent, controls, x, top, width, gap)
     end
     return y+rowHeight
 end
-function UI.CreateToolbarSurface(parent, topBorder, bottomBorder)
+function UI.CreateToolbarSurface(parent, topBorder, bottomBorder, transparentFill)
     local toolbar = UI.CreateContainer(nil, parent)
+    toolbar.bootyTransparentToolbarFill = transparentFill
     local backdrop={ bgFile = "Interface\\Buttons\\WHITE8X8" }
     toolbar:SetBackdrop(backdrop)
     toolbar:SetBackdropColor(0.025, 0.022, 0.016, 0.72)
@@ -1273,14 +1615,51 @@ function UI.StyleProjectPopup(panel)
     UI.RegisterSkinCallback(function() UI.Window.ApplyProjectSurface(panel) end)
 end
 
--- Only unusually short/narrow pages scroll as a whole. Normal layouts retain
--- the full host width and their independent table scroll positions.
+local nativeScrollBarWidth = 16
+local scrollBarScale = 9 / nativeScrollBarWidth
+UI.ScrollBarWidth = 9
+UI.ScrollGutter = 12
+UI.SettingsScrollGutter = UI.ScrollGutter
+
+function UI.ConfigureCompactScrollBar(bar)
+    if not bar or bar.bootyCompactScrollScale then return end
+    -- Scale the native control as a unit so the arrows, thumb and hit areas
+    -- share the same dimensions.
+    bar:SetScale(scrollBarScale)
+    bar:SetWidth(nativeScrollBarWidth)
+    bar.bootyCompactScrollScale = scrollBarScale
+end
+
+function UI.SetScrollBarPoint(bar, point, owner, relativePoint, x, y)
+    if not bar then return end
+    UI.ConfigureCompactScrollBar(bar)
+    bar:SetPoint(point, owner, relativePoint, x / scrollBarScale, y / scrollBarScale)
+end
+
+function UI.LayoutScrollBar(bar, owner, x, y, height)
+    if not bar then return end
+    bar:ClearAllPoints()
+    UI.SetScrollBarPoint(bar, "TOPLEFT", owner, "TOPLEFT", x, y)
+    bar:SetHeight(math.max(1, height) / scrollBarScale)
+end
+
+function UI.ConfigureSettingsScrollBar(bar)
+    if not bar then return end
+    UI.ConfigureCompactScrollBar(bar)
+    UI.RegisterSkinnedScrollBar(bar)
+end
+UI.LayoutSettingsScrollBar = UI.LayoutScrollBar
+
+-- Only unusually short pages scroll as a whole. A fitting page retains its
+-- full width and any inner table owns its own scroll position.
 function UI.CreateResponsiveCanvas(host, name)
     local viewport = UI.CreateScrollFrame(name, host, "UIPanelScrollFrameTemplate")
+    local bar = getglobal(name .. "ScrollBar")
+    UI.RegisterSkinnedScrollBar(bar)
+    UI.ApplyScrollRange(viewport, bar, 0)
     local canvas = UI.CreateContainer(nil, viewport)
     viewport:SetScrollChild(canvas)
     canvas.layoutHost, canvas.layoutViewport = host, viewport
-    UI.RegisterSkinnedScrollBar(getglobal(name .. "ScrollBar"))
     return canvas
 end
 
@@ -1293,15 +1672,12 @@ function UI.LayoutResponsiveCanvas(canvas, measure, context, resolvedWidth, reso
         canvas:SetWidth(available)
         return math.max(height, measure(available, height, context))
     end
-    local contentWidth, contentHeight, _, maximum = UI.ResolveScrollLayout(width, height, 20, Measure)
+    local contentWidth, contentHeight, _, maximum = UI.ResolveScrollLayout(width, height, UI.ScrollGutter, Measure)
     local viewport = canvas.layoutViewport
     viewport:ClearAllPoints(); viewport:SetPoint("TOPLEFT", canvas.layoutHost, "TOPLEFT", 0, 0)
     viewport:SetWidth(contentWidth); viewport:SetHeight(height)
     canvas:SetWidth(contentWidth); canvas:SetHeight(contentHeight)
     local bar = getglobal(viewport:GetName() .. "ScrollBar")
-    if bar then
-        bar:ClearAllPoints(); bar:SetPoint("TOPLEFT", canvas.layoutHost, "TOPLEFT", contentWidth + 4, -16)
-        bar:SetWidth(16); bar:SetHeight(math.max(1, height - 32))
-    end
+    UI.LayoutScrollBar(bar, canvas.layoutHost, contentWidth + 3, -12, height - 24)
     UI.ApplyScrollRange(viewport, bar, maximum)
 end
