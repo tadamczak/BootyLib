@@ -165,7 +165,7 @@ function UI.CreateItemNameTarget(row, label, onEnter, onClick)
         self.reference, self.availableWidth = reference, availableWidth
         if not reference then self:Hide(); return end
         local width = math.ceil(label:GetStringWidth())
-        local height = math.ceil(label:GetStringHeight())
+        local height = math.ceil(UI.MeasureTextHeight(label))
         self:SetWidth(math.max(1, math.min(width, availableWidth or width)))
         self:SetHeight(math.max(1, math.min(height, row:GetHeight())))
         self:Show()

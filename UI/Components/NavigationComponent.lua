@@ -99,7 +99,15 @@ function Navigation.Create(options)
             end
         end)
         local function HideTabTooltip()
-            if GameTooltip and GameTooltip:GetOwner() == this then GameTooltip:Hide() end
+            local tooltip = GameTooltip
+            if not tooltip then return end
+            local owned
+            if type(tooltip.GetOwner) == "function" then
+                owned = tooltip:GetOwner() == this
+            elseif type(tooltip.IsOwned) == "function" then
+                owned = tooltip:IsOwned(this)
+            end
+            if owned then tooltip:Hide() end
         end
         button:SetScript("OnLeave", function() if this.navigationMode == "tabs" then this.SetTabBorderVisible(true) end; HideTabTooltip() end)
         button:SetScript("OnHide", HideTabTooltip)

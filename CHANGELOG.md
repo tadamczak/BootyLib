@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1-dev.1 — 2026-12-20
+
+- Fix navigation and item-name tooltips without ClassicAPI.
+
 ## 1.1.0 — 2026-12-14
 
 - Add shared Settings navigation, profile import and protected product defaults.
