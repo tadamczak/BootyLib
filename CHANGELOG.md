@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.1-dev.1 — 2026-12-20
+## 1.1.1 — 2026-12-21
 
 - Fix navigation and item-name tooltips without ClassicAPI.
 
